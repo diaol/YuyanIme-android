@@ -75,7 +75,7 @@ class InputView(context: Context, private val service: ImeService) : IKeyboardVi
     private var textTarget: TextTarget = imeTarget
     private val phraseEditor: PhraseEditorPanel
     private val mChoiceNotifier = ChoiceNotifier()
-    var mSkbRoot: RelativeLayout
+    var mSkbRoot: RelativeLayout = LayoutInflater.from(context).inflate(R.layout.sdk_skb_container, this, false) as RelativeLayout
     var mSkbCandidatesBarView: CandidatesBar
     private var mHoderLayoutLeft: LinearLayout
     private var mHoderLayoutRight: LinearLayout
@@ -92,7 +92,6 @@ class InputView(context: Context, private val service: ImeService) : IKeyboardVi
     private val navbarController = NavigationBarController(service, this)
 
     init {
-        mSkbRoot = LayoutInflater.from(context).inflate(R.layout.sdk_skb_container, this, false) as RelativeLayout
         phraseEditor = PhraseEditorPanel(this, mSkbRoot)
         addView(mSkbRoot)
         mSkbCandidatesBarView = mSkbRoot.findViewById(R.id.candidates_bar)
