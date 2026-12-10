@@ -3,9 +3,7 @@ package com.yuyan.imemodule.keyboard
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
-import android.os.Build
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -18,9 +16,6 @@ import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.scale
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.get
 import androidx.core.view.postDelayed
 import com.yuyan.imemodule.R
@@ -94,9 +89,9 @@ class InputView(context: Context, private val service: ImeService) : IKeyboardVi
     var hasSelectionAll = false
     // 记录删除内容
     private val textBeforeCursors = StringQueue(50)
+    private val navbarController = NavigationBarController(service, this)
 
     init {
-        initNavbarBackground(service)
         mSkbRoot = LayoutInflater.from(context).inflate(R.layout.sdk_skb_container, this, false) as RelativeLayout
         phraseEditor = PhraseEditorPanel(this, mSkbRoot)
         addView(mSkbRoot)
@@ -105,6 +100,7 @@ class InputView(context: Context, private val service: ImeService) : IKeyboardVi
         mHoderLayoutRight = mSkbRoot.findViewById(R.id.ll_skb_holder_layout_right)
         mInputKeyboardContainer = mSkbRoot.findViewById(R.id.ll_input_keyboard_container)
         mLlKeyboardBottomHolder = mSkbRoot.findViewById(R.id.iv_keyboard_holder)
+        navbarController.bindBottomHolder(mLlKeyboardBottomHolder)
         KeyboardManager.instance.setData(mSkbRoot.findViewById(R.id.skb_input_keyboard_view), this)
         PopupComponent.get().root.let { root ->
             root.parent?.let { (it as ViewGroup).removeView(root) }
@@ -179,10 +175,9 @@ class InputView(context: Context, private val service: ImeService) : IKeyboardVi
             mSkbRoot.bottomPadding = mBottomPaddingKey.getValue()
             mSkbRoot.rightPadding = mRightPaddingKey.getValue()
         }
-        applyBottomHolderHeight()
+        navbarController.refresh()
         KeyboardManager.instance.switchKeyboard()
         updateTheme()
-        refreshNavbarInsets()
     }
 
     private var initialTouchX = 0f
@@ -231,10 +226,7 @@ class InputView(context: Context, private val service: ImeService) : IKeyboardVi
     override fun updateTheme() {
         setBackgroundResource(android.R.color.transparent)
         val activeTheme = ThemeManager.activeTheme
-        // 系统栏外观跟随键盘主题明暗，避免暗色键盘下系统把导航栏画成浅色底
-        service.window.window?.let { win ->
-            WindowCompat.getInsetsController(win, this).isAppearanceLightNavigationBars = !activeTheme.isDark
-        }
+        navbarController.applyAppearance()
         val keyTextColor = activeTheme.keyTextColor
         val env = EnvironmentSingleton.instance
         val background = activeTheme.backgroundDrawable(ThemeManager.prefs.keyBorder.getValue())
@@ -685,60 +677,6 @@ class InputView(context: Context, private val service: ImeService) : IKeyboardVi
         }
     }
 
-    private fun initNavbarBackground(service: ImeService) {
-        service.window.window?.also { win ->
-            WindowCompat.setDecorFitsSystemWindows(win, false)
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-                @Suppress("DEPRECATION")
-                win.navigationBarColor = Color.TRANSPARENT
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) win.isNavigationBarContrastEnforced = false
-        }
-
-        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-            updateNavbarBottom(insets)
-            insets
-        }
-    }
-
-    private fun updateNavbarBottom(insets: WindowInsetsCompat?) {
-        insets ?: return
-        val bottom = maxOf(
-            insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
-            insets.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom,
-            insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()).bottom
-        ).takeIf { it > 0 } ?: navBarHeightFromResources()
-        EnvironmentSingleton.instance.systemNavbarWindowsBottom = bottom
-        applyBottomHolderHeight()
-    }
-
-    @Suppress("DEPRECATION")
-    private fun navBarHeightFromResources(): Int {
-        val res = resources
-        val showId = res.getIdentifier("config_showNavigationBar", "bool", "android")
-        if (showId == 0 || !res.getBoolean(showId)) return 0
-        val id = res.getIdentifier(
-            if (EnvironmentSingleton.instance.isLandscape) "navigation_bar_height_landscape" else "navigation_bar_height",
-            "dimen", "android"
-        )
-        return if (id > 0) res.getDimensionPixelSize(id) else 0
-    }
-
-    private fun refreshNavbarInsets() {
-        ViewCompat.getRootWindowInsets(this)?.let(::updateNavbarBottom)
-        ViewCompat.requestApplyInsets(this)
-    }
-
-    private fun applyBottomHolderHeight() {
-        val env = EnvironmentSingleton.instance
-        mLlKeyboardBottomHolder.minimumHeight = when {
-            env.keyboardModeFloat -> 0
-            !env.isLandscape && appPrefs.internal.fullDisplayKeyboardEnable.getValue() ->
-                env.heightForFullDisplayBar + env.systemNavbarWindowsBottom
-            else -> env.systemNavbarWindowsBottom
-        }
-    }
-
     override fun onStartInputView(editorInfo: EditorInfo, restarting: Boolean) {
         if (!restarting) {
             resetToIdleState()
@@ -757,7 +695,7 @@ class InputView(context: Context, private val service: ImeService) : IKeyboardVi
 
     override fun onWindowShown() {
         chinesePrediction = appPrefs.input.chinesePrediction.getValue()
-        refreshNavbarInsets()
+        navbarController.onWindowShown()
     }
 
     fun applyFloatingWindowLayout() {
@@ -791,7 +729,7 @@ class InputView(context: Context, private val service: ImeService) : IKeyboardVi
     }
 
     override fun setConfiguration(newConfig: Configuration) {
-        refreshNavbarInsets()
+        navbarController.refresh()
     }
 
     private var selStart = 0
