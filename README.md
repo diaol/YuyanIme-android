@@ -18,7 +18,7 @@
 ## 安装
 
 - 直接下载安装包：[GitHub Releases](https://github.com/gurecn/YuyanIme-android/releases)，国内可用 [Gitee Releases](https://gitee.com/gurecn/YuyanIme-android/releases)。
-- 应用市场：华为应用市场**上架后更新**，Google Play**上架后更新**。
+- 应用市场：[华为应用市场](https://appgallery.huawei.com/app/C120082121)**已上架**；Google Play 处于**封闭测试**，按 [申请加入说明](https://github.com/gurecn/YuyanIme-android/discussions/949) 参加后再安装。
 
 扫码下载：
 
