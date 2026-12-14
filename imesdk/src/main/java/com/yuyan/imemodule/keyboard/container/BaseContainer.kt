@@ -34,6 +34,8 @@ open class BaseContainer(@JvmField var mContext: Context) : ConstraintLayout(mCo
     private var dragStartX = 0f
     private var dragStartY = 0f
     private var dragStartRatio = 0f
+    private var dragStartWidth = 0f
+    private var dragStartOffsetRatio = 0f
     private var dragStartRight = 0
     private var dragStartBottom = 0
 
@@ -132,13 +134,29 @@ open class BaseContainer(@JvmField var mContext: Context) : ConstraintLayout(mCo
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 dragStartX = event.rawX
-                dragStartRatio = env.keyBoardWidthRatio
+                dragStartWidth = env.skbWidth.toFloat()
+                dragStartOffsetRatio = env.keyboardOffsetRatio
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = event.rawX - dragStartX
                 if (abs(dx) > touchSlop) {
-                    val sign = if (fromLeft) -1f else 1f
-                    env.updateGeometry(widthRatio = dragStartRatio + sign * 2f * dx / env.keyboardAvailableWidth)
+                    val available = env.keyboardAvailableWidth.toFloat()
+                    val spare = (available - dragStartWidth).coerceAtLeast(0f)
+                    val startLeft = spare / 2f * (1f + dragStartOffsetRatio)
+                    val startRight = spare / 2f * (1f - dragStartOffsetRatio)
+                    val minWidth = available * env.keyboardMinWidthRatio
+                    val widthRatio: Float
+                    val offsetRatio: Float
+                    if (fromLeft) {
+                        val left = (startLeft + dx).coerceIn(0f, (available - startRight - minWidth).coerceAtLeast(0f))
+                        widthRatio = (available - left - startRight) / available
+                        offsetRatio = if (left + startRight > 0f) (left - startRight) / (left + startRight) else 0f
+                    } else {
+                        val right = (startRight - dx).coerceIn(0f, (available - startLeft - minWidth).coerceAtLeast(0f))
+                        widthRatio = (available - startLeft - right) / available
+                        offsetRatio = if (startLeft + right > 0f) (startLeft - right) / (startLeft + right) else 0f
+                    }
+                    env.updateGeometry(widthRatio = widthRatio, offsetRatio = offsetRatio)
                     inputView.refreshKeyboardGeometry()
                     updateShadowGeometry()
                 }

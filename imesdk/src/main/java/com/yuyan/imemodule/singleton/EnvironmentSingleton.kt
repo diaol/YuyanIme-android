@@ -87,9 +87,7 @@ class EnvironmentSingleton private constructor() {
      */
     fun updateGeometry(heightRatio: Float = keyboardHeightRatio, widthRatio: Float = keyboardWidthRatio, offsetRatio: Float = keyboardOffsetXRatio, persist: Boolean = false) {
         keyboardHeightRatio = heightRatio.coerceIn(if (isLandscape) 0.25f else 0.18f, if (isLandscape) 0.75f else 0.48f)
-        val minWidth = max(if (keyboardModeFloat || isLandscape) 0.5f else 0.65f,
-            DevicesUtils.dip2px(300f).toFloat() / keyboardAvailableWidth.coerceAtLeast(1)
-        ).coerceAtMost(1f)
+        val minWidth = keyboardMinWidthRatio
         keyboardWidthRatio = widthRatio.coerceIn(minWidth, 1f)
         keyboardOffsetXRatio = if (keyboardModeFloat) 0f else offsetRatio.coerceIn(-1f, 1f)
         skbWidth = (keyboardAvailableWidth * keyboardWidthRatio).toInt().coerceAtLeast(1)
@@ -152,6 +150,11 @@ class EnvironmentSingleton private constructor() {
 
     val maxHorizontalOffset: Int
         get() = ((inputAreaWidth - skbWidth) / 2).coerceAtLeast(0)
+
+    val keyboardMinWidthRatio: Float
+        get() = max(if (keyboardModeFloat || isLandscape) 0.5f else 0.65f,
+            DevicesUtils.dip2px(300f).toFloat() / keyboardAvailableWidth.coerceAtLeast(1)
+        ).coerceAtMost(1f)
 
     val keyboardOffsetRatio: Float
         get() = keyboardOffsetXRatio
