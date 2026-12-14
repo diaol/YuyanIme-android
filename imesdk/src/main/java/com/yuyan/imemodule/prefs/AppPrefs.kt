@@ -32,6 +32,12 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val hwModelVersion = int("handwriting_model_version", 0)  //缓存手写模型版本号,用于校验是否重写落盘模型
         val keyboardHeightRatio = float("keyboard_height_ratio", 0.3f)     //键盘高度比例
         val keyboardHeightRatioLandscape = float("keyboard_height_ratio_landscape", 0.5f)     //键盘高度比例:横屏
+        val keyboardWidthRatio = float("keyboard_width_ratio", 1f)     //键盘宽度比例
+        val keyboardWidthRatioLandscape = float("keyboard_width_ratio_landscape", 0.7f)     //键盘宽度比例:横屏
+        val keyboardWidthRatioFloat = float("keyboard_width_ratio_float", 1f)     //悬浮模式键盘宽度比例
+        val keyboardWidthRatioLandscapeFloat = float("keyboard_width_ratio_landscape_float", 1f)     //悬浮模式键盘宽度比例:横屏
+        val keyboardOffsetXRatio = float("keyboard_offset_x_ratio", 0f)     //非悬浮键盘水平偏移（相对可移动范围）
+        val keyboardOffsetXRatioLandscape = float("keyboard_offset_x_ratio_landscape", 0f)     //非悬浮键盘水平偏移:横屏
         val keyboardModeFloat = bool("keyboard_mode_float", false)     // 悬浮模式
         val keyboardModeFloatLandscape = bool("keyboard_mode_float_landscape", false)// 悬浮模式:横屏
         val keyboardBottomPaddingFloat = int("keyboard_padding_bottom", DevicesUtils.dip2px(100))     //竖屏悬浮模式底边距

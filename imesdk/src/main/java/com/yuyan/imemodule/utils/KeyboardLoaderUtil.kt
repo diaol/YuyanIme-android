@@ -35,6 +35,15 @@ class KeyboardLoaderUtil private constructor() {
         mSoftKeyboardMap.clear()
     }
 
+    fun resizeCachedKeyboards() {
+        val env = EnvironmentSingleton.instance
+        mSoftKeyboardMap.values.forEach { keyboard ->
+            keyboard?.mKeyRows?.forEach { row ->
+                row.forEach { it.setSkbCoreSize(env.skbWidth, env.skbHeight) }
+            }
+        }
+    }
+
     private fun loadBaseSkb(skbValue: Int): SoftKeyboard {
         skbStyleMode = ThemeManager.prefs.skbStyleMode.getValue()
         mSkbValue = skbValue

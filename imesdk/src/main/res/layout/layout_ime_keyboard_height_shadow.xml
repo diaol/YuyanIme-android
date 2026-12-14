@@ -1,16 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:layout_gravity="bottom"
-    android:background="@drawable/sdk_shape_keyboard_shadow_bg">
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/sdk_shape_keyboard_shadow_bg"
+    android:clickable="true"
+    android:focusable="false">
     <ImageView
         android:id="@+id/iv_keyboard_height_Top"
         android:layout_width="50dp"
         android:layout_height="50dp"
         android:layout_alignParentTop="true"
         android:layout_centerHorizontal="true"
+        android:src="@drawable/ic_menu_menu"
+        android:tint="@color/skb_elevation_color"
+        tools:ignore="UseAppTint"/>
+    <ImageView
+        android:id="@+id/iv_keyboard_width_left"
+        android:layout_width="50dp"
+        android:layout_height="50dp"
+        android:layout_alignParentStart="true"
+        android:layout_centerVertical="true"
+        android:rotation="90"
+        android:src="@drawable/ic_menu_menu"
+        android:tint="@color/skb_elevation_color"
+        tools:ignore="UseAppTint"/>
+    <ImageView
+        android:id="@+id/iv_keyboard_width_right"
+        android:layout_width="50dp"
+        android:layout_height="50dp"
+        android:layout_alignParentEnd="true"
+        android:layout_centerVertical="true"
+        android:rotation="90"
         android:src="@drawable/ic_menu_menu"
         android:tint="@color/skb_elevation_color"
         tools:ignore="UseAppTint"/>

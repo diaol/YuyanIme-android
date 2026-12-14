@@ -68,6 +68,10 @@ class NavigationBarController(
         }
     }
 
+    fun onKeyboardGeometryChanged() {
+        applyBottomHolderHeight()
+    }
+
     private fun applyWindowEdgeToEdge() {
         val win = service.window.window ?: return
         WindowCompat.setDecorFitsSystemWindows(win, false)

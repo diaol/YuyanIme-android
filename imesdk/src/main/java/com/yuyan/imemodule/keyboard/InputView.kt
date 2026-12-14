@@ -18,6 +18,7 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.scale
 import androidx.core.view.get
 import androidx.core.view.postDelayed
+import androidx.core.view.updateLayoutParams
 import com.yuyan.imemodule.R
 import com.yuyan.imemodule.application.CustomConstant
 import com.yuyan.imemodule.callback.CandidateViewListener
@@ -141,8 +142,6 @@ class InputView(context: Context, private val service: ImeService) : IKeyboardVi
             }
         }
         mLlKeyboardBottomHolder.removeAllViews()
-        mLlKeyboardBottomHolder.layoutParams.width = env.skbWidth
-        mInputKeyboardContainer.layoutParams.width = env.inputAreaWidth
         if (env.keyboardModeFloat) {
             val isLand = env.isLandscape
             val internal = appPrefs.internal
@@ -172,11 +171,35 @@ class InputView(context: Context, private val service: ImeService) : IKeyboardVi
             mBottomPaddingKey = appPrefs.internal.keyboardBottomPadding
             mRightPaddingKey = appPrefs.internal.keyboardRightPadding
             mSkbRoot.bottomPadding = mBottomPaddingKey.getValue()
-            mSkbRoot.rightPadding = mRightPaddingKey.getValue()
+            mSkbRoot.rightPadding = 0
         }
+        applyKeyboardFrameGeometry()
         navbarController.refresh()
         KeyboardManager.instance.switchKeyboard()
         updateTheme()
+    }
+
+    fun applyKeyboardFrameGeometry() {
+        val env = EnvironmentSingleton.instance
+        mLlKeyboardBottomHolder.updateLayoutParams<LayoutParams> { width = env.skbWidth }
+        mInputKeyboardContainer.updateLayoutParams<LayoutParams> { width = env.inputAreaWidth }
+        val offset = if (env.keyboardModeFloat) 0 else env.keyboardOffsetX
+        mInputKeyboardContainer.setPadding(if (offset > 0) offset * 2 else 0, 0, if (offset < 0) -offset * 2 else 0, 0)
+        mLlKeyboardBottomHolder.translationX = offset.toFloat()
+    }
+
+    fun refreshKeyboardGeometry() {
+        KeyboardLoaderUtil.instance.resizeCachedKeyboards()
+        applyKeyboardFrameGeometry()
+        KeyboardManager.instance.currentContainer?.apply {
+            updateSkbLayout()
+            requestLayout()
+            invalidate()
+        }
+        mSkbRoot.requestLayout()
+        mSkbCandidatesBarView.requestLayout()
+        mFullDisplayKeyboardBar?.requestLayout()
+        navbarController.onKeyboardGeometryChanged()
     }
 
     private var initialTouchX = 0f
@@ -702,6 +725,7 @@ class InputView(context: Context, private val service: ImeService) : IKeyboardVi
     }
 
     override fun onWindowHidden() {
+        KeyboardManager.instance.currentContainer?.dismissKeyboardHeight()
         cancelAssociation()
         expressionToken++
         exitPhrasesEditor(returnToPhrases = false)

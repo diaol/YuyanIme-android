@@ -73,7 +73,7 @@ class PopupComponent private constructor(){
         root.apply {
             add(popup.root, lParams(bounds.width(), bounds.height()) {
                 bottomMargin = EnvironmentSingleton.instance.skbAreaHeight - (bounds.top + bounds.bottom)/2
-                leftMargin = EnvironmentSingleton.instance.leftMarginWidth + bounds.left
+                leftMargin = EnvironmentSingleton.instance.leftMarginWidth + EnvironmentSingleton.instance.keyboardOffsetX + bounds.left
             })
         }
         showingEntryUi = popup
@@ -137,7 +137,7 @@ class PopupComponent private constructor(){
         root.apply {
             add(containerUi.root, lParams {
                 bottomMargin = EnvironmentSingleton.instance.skbAreaHeight - (bounds.top + bounds.bottom)/2
-                leftMargin = EnvironmentSingleton.instance.leftMarginWidth + bounds.left + containerUi.offsetX
+                leftMargin = EnvironmentSingleton.instance.leftMarginWidth + EnvironmentSingleton.instance.keyboardOffsetX + bounds.left + containerUi.offsetX
             })
         }
         showingContainerUi = containerUi

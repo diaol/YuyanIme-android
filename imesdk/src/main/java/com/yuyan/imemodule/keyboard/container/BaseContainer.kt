@@ -5,19 +5,18 @@ import android.content.Context
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import androidx.constraintlayout.widget.ConstraintLayout
 import com.yuyan.imemodule.R
+import com.yuyan.imemodule.keyboard.InputView
+import com.yuyan.imemodule.keyboard.KeyboardManager
 import com.yuyan.imemodule.prefs.AppPrefs
 import com.yuyan.imemodule.singleton.EnvironmentSingleton
 import com.yuyan.imemodule.utils.KeyboardLoaderUtil
-import com.yuyan.imemodule.keyboard.InputView
-import com.yuyan.imemodule.keyboard.KeyboardManager
 import com.yuyan.imemodule.view.preference.ManagedPreference
-import splitties.dimensions.dp
 import splitties.views.bottomPadding
 import splitties.views.rightPadding
 import kotlin.math.abs
-import kotlin.math.absoluteValue
 
 /**
  * 软键盘View集装箱
@@ -31,6 +30,12 @@ open class BaseContainer(@JvmField var mContext: Context) : ConstraintLayout(mCo
     private var mKeyboardHeightShadow: View? = null
     val isAdjustingKeyboardHeight: Boolean
         get() = mKeyboardHeightShadow != null
+    private val touchSlop by lazy { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
+    private var dragStartX = 0f
+    private var dragStartY = 0f
+    private var dragStartRatio = 0f
+    private var dragStartRight = 0
+    private var dragStartBottom = 0
 
     fun bindHost(inputView: InputView) {
         if (::inputView.isInitialized && this.inputView === inputView) return
@@ -54,33 +59,32 @@ open class BaseContainer(@JvmField var mContext: Context) : ConstraintLayout(mCo
         super.onMeasure(widthMeasure, heightMeasure)
     }
 
-    /**
-     * 设置键盘高度
-     */
     @SuppressLint("ClickableViewAccessibility")
     fun setKeyboardHeight() {
         if (mKeyboardHeightShadow != null) return
+        val env = EnvironmentSingleton.instance
         val rootView = LayoutInflater.from(context).inflate(R.layout.layout_ime_keyboard_height_shadow, this, false)
-        this.addView(rootView)
+        addView(rootView, LayoutParams(env.skbWidth, env.skbHeight))
         mKeyboardHeightShadow = rootView
-        rootView.findViewById<View>(R.id.ll_keyboard_height_reset).setOnClickListener { _: View? ->
-            EnvironmentSingleton.instance.keyBoardHeightRatio = 0.3f
-            EnvironmentSingleton.instance.initData()
-            KeyboardLoaderUtil.instance.clearKeyboardMap()
-            KeyboardManager.instance.clearKeyboard()
-            updateSkbLayout()
+        val internal = AppPrefs.getInstance().internal
+        if (env.keyboardModeFloat) {
+            mBottomPaddingKey = if (env.isLandscape) internal.keyboardBottomPaddingLandscapeFloat else internal.keyboardBottomPaddingFloat
+            mRightPaddingKey = if (env.isLandscape) internal.keyboardRightPaddingLandscapeFloat else internal.keyboardRightPaddingFloat
+        } else {
+            mBottomPaddingKey = internal.keyboardBottomPadding
+            mRightPaddingKey = internal.keyboardRightPadding
+        }
+        rootView.findViewById<View>(R.id.ll_keyboard_height_reset).setOnClickListener {
+            env.resetGeometry()
+            KeyboardLoaderUtil.instance.resizeCachedKeyboards()
+            inputView.initView(context)
+            KeyboardManager.instance.currentContainer?.updateSkbLayout()
+            updateShadowGeometry()
         }
         rootView.findViewById<View>(R.id.ll_keyboard_height_sure).setOnClickListener { dismissKeyboardHeight() }
-        rootView.findViewById<View>(R.id.iv_keyboard_height_Top).setOnTouchListener { v12: View, event -> onModifyKeyboardHeightEvent(v12, event) }
-        if(EnvironmentSingleton.instance.keyboardModeFloat){
-            mBottomPaddingKey = if(EnvironmentSingleton.instance.isLandscape) AppPrefs.getInstance().internal.keyboardBottomPaddingLandscapeFloat
-            else AppPrefs.getInstance().internal.keyboardBottomPaddingFloat
-            mRightPaddingKey = if(EnvironmentSingleton.instance.isLandscape) AppPrefs.getInstance().internal.keyboardRightPaddingLandscapeFloat
-            else AppPrefs.getInstance().internal.keyboardRightPaddingFloat
-        } else {
-            mBottomPaddingKey = AppPrefs.getInstance().internal.keyboardBottomPadding
-            mRightPaddingKey = AppPrefs.getInstance().internal.keyboardRightPadding
-        }
+        rootView.findViewById<View>(R.id.iv_keyboard_height_Top).setOnTouchListener { _, event -> onHeightDrag(event) }
+        rootView.findViewById<View>(R.id.iv_keyboard_width_left).setOnTouchListener { _, event -> onWidthDrag(event, true) }
+        rootView.findViewById<View>(R.id.iv_keyboard_width_right).setOnTouchListener { _, event -> onWidthDrag(event, false) }
         rootView.findViewById<View>(R.id.iv_keyboard_move).setOnTouchListener { _, event -> onMoveKeyboardEvent(event) }
         if (::inputView.isInitialized) inputView.updateCandidateBar()
     }
@@ -92,93 +96,100 @@ open class BaseContainer(@JvmField var mContext: Context) : ConstraintLayout(mCo
         if (::inputView.isInitialized) inputView.updateCandidateBar()
     }
 
-    private val lastY = floatArrayOf(0f)
-    var isHandling = false
-    private fun onModifyKeyboardHeightEvent(v12: View, event: MotionEvent): Boolean {
+    private fun updateShadowGeometry() {
+        val env = EnvironmentSingleton.instance
+        mKeyboardHeightShadow?.layoutParams?.apply {
+            width = env.skbWidth
+            height = env.skbHeight
+        }
+    }
+
+    private fun onHeightDrag(event: MotionEvent): Boolean {
+        val env = EnvironmentSingleton.instance
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> lastY[0] = event.y
+            MotionEvent.ACTION_DOWN -> {
+                dragStartY = event.rawY
+                dragStartRatio = env.keyBoardHeightRatio
+            }
             MotionEvent.ACTION_MOVE -> {
-                val y = event.y
-                if (!isHandling && abs((y - lastY[0]).toDouble()) > dp(10)) {
-                    isHandling = true
-                    var rat = EnvironmentSingleton.instance.keyBoardHeightRatio
-                    if (y < lastY[0]) { // 手指向上移动
-                        rat += 0.01f
-                    } else { // 向下移动
-                        rat -= 0.01f
-                    }
-                    lastY[0] = y
-                    EnvironmentSingleton.instance.keyBoardHeightRatio = rat
-                    EnvironmentSingleton.instance.initData()
-                    KeyboardLoaderUtil.instance.clearKeyboardMap()
-                    KeyboardManager.instance.clearKeyboard()
-                    updateSkbLayout()
-                    val l = LayoutParams(
-                        LayoutParams.MATCH_PARENT,
-                        EnvironmentSingleton.instance.skbHeight
-                    )
-                    rootView.setLayoutParams(l)
-                    isHandling = false
+                val dy = event.rawY - dragStartY
+                if (abs(dy) > touchSlop) {
+                    env.updateGeometry(heightRatio = dragStartRatio - dy / env.keyboardHeightBasePx)
+                    inputView.refreshKeyboardGeometry()
+                    updateShadowGeometry()
                 }
             }
-            MotionEvent.ACTION_UP -> v12.performClick()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                env.updateGeometry(persist = true)
+                inputView.updateTheme()
+            }
         }
         return true
     }
 
-    private var initialTouchX = 0f
-    private var initialTouchY = 0f
-    private var rightPaddingValue = 0  // 右侧边距
-    private var bottomPaddingValue = 0  // 底部边距
-    private var mSkbRootHeight = 0  // 键盘高度
-    private var mSkbRootWidth = 0  // 键盘宽度
-    private fun onMoveKeyboardEvent(event: MotionEvent?): Boolean {
-        when (event?.action) {
+    private fun onWidthDrag(event: MotionEvent, fromLeft: Boolean): Boolean {
+        val env = EnvironmentSingleton.instance
+        when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                bottomPaddingValue = mBottomPaddingKey.getValue()
-                rightPaddingValue = mRightPaddingKey.getValue()
-                initialTouchX = event.rawX
-                initialTouchY = event.rawY
-                mSkbRootHeight = inputView.mSkbRoot.height
-                mSkbRootWidth = inputView.mSkbRoot.width
-                return true
+                dragStartX = event.rawX
+                dragStartRatio = env.keyBoardWidthRatio
             }
             MotionEvent.ACTION_MOVE -> {
-                val dx: Float = event.rawX - initialTouchX
-                val dy: Float = event.rawY - initialTouchY
-                if(dx.absoluteValue > 10) {
-                    rightPaddingValue -= dx.toInt()
-                    rightPaddingValue = if(rightPaddingValue < 0) 0
-                    else if(rightPaddingValue > inputView.width - mSkbRootWidth) {
-                        inputView.width - mSkbRootWidth
-                    } else rightPaddingValue
-                    initialTouchX = event.rawX
-                    if(EnvironmentSingleton.instance.keyboardModeFloat) {
-                        inputView.rightPadding = rightPaddingValue
-                    } else {
-                        inputView.mSkbRoot.rightPadding = rightPaddingValue
-                    }
+                val dx = event.rawX - dragStartX
+                if (abs(dx) > touchSlop) {
+                    val sign = if (fromLeft) -1f else 1f
+                    env.updateGeometry(widthRatio = dragStartRatio + sign * 2f * dx / env.keyboardAvailableWidth)
+                    inputView.refreshKeyboardGeometry()
+                    updateShadowGeometry()
                 }
-                if(dy.absoluteValue > 10 ) {
-                    bottomPaddingValue -= dy.toInt()
-                    bottomPaddingValue = if(bottomPaddingValue < 0) 0
-                    else if(bottomPaddingValue > inputView.height - mSkbRootHeight) {
-                        inputView.height - mSkbRootHeight
-                    } else bottomPaddingValue
-                    initialTouchY = event.rawY
-                    if(EnvironmentSingleton.instance.keyboardModeFloat) {
-                        inputView.bottomPadding = bottomPaddingValue
-                    } else {
-                        inputView.mSkbRoot.bottomPadding = bottomPaddingValue
-                    }
-                }
-                return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                mRightPaddingKey.setValue(rightPaddingValue)
-                mBottomPaddingKey.setValue(bottomPaddingValue)
+                env.updateGeometry(persist = true)
+                inputView.updateTheme()
             }
         }
-        return false
+        return true
+    }
+
+    private fun onMoveKeyboardEvent(event: MotionEvent): Boolean {
+        val env = EnvironmentSingleton.instance
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                dragStartX = event.rawX
+                dragStartY = event.rawY
+                dragStartRatio = env.keyboardOffsetRatio
+                dragStartRight = if (env.keyboardModeFloat) inputView.rightPadding else 0
+                dragStartBottom = if (env.keyboardModeFloat) inputView.bottomPadding else inputView.mSkbRoot.bottomPadding
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.rawX - dragStartX
+                val dy = event.rawY - dragStartY
+                if (env.keyboardModeFloat) {
+                    if (abs(dx) > touchSlop) inputView.rightPadding = (dragStartRight - dx).toInt()
+                        .coerceIn(0, (inputView.width - inputView.mSkbRoot.width).coerceAtLeast(0))
+                    if (abs(dy) > touchSlop) inputView.bottomPadding = (dragStartBottom - dy).toInt()
+                        .coerceIn(0, (inputView.height - inputView.mSkbRoot.height).coerceAtLeast(0))
+                } else {
+                    val max = env.maxHorizontalOffset
+                    if (max > 0 && abs(dx) > touchSlop) {
+                        env.updateGeometry(offsetRatio = dragStartRatio + dx / max)
+                        inputView.applyKeyboardFrameGeometry()
+                        updateShadowGeometry()
+                    }
+                    if (abs(dy) > touchSlop) inputView.mSkbRoot.bottomPadding = (dragStartBottom - dy).toInt()
+                        .coerceIn(0, (inputView.height - inputView.mSkbRoot.height).coerceAtLeast(0))
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (env.keyboardModeFloat) {
+                    mRightPaddingKey.setValue(inputView.rightPadding)
+                    mBottomPaddingKey.setValue(inputView.bottomPadding)
+                } else {
+                    mBottomPaddingKey.setValue(inputView.mSkbRoot.bottomPadding)
+                    env.updateGeometry(persist = true)
+                }
+            }
+        }
+        return true
     }
 }
