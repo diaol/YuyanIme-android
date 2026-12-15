@@ -16,6 +16,7 @@ import com.yuyan.imemodule.prefs.behavior.FullDisplayCenterMode
 import com.yuyan.imemodule.prefs.behavior.FullDisplayKeyMode
 import com.yuyan.imemodule.prefs.behavior.SkbMenuMode
 import com.yuyan.imemodule.utils.InputMethodUtil
+import com.yuyan.imemodule.keyboard.EdgeCursorAutoMover
 import com.yuyan.imemodule.keyboard.InputView
 import com.yuyan.imemodule.keyboard.KeyboardManager
 import com.yuyan.imemodule.keyboard.container.ClipBoardContainer
@@ -98,25 +99,63 @@ class FullDisplayKeyboardBar(context: Context?, inputView: InputView) : LinearLa
     }
 
     private var lastEventX:Float = -1f
+    private var dragSpeed:Float = 1f
+    private val edgeCursorMover = EdgeCursorAutoMover { dir, x ->
+        lastEventX = x
+        sendCursorKey(dir)
+    }
+
+    private fun sendCursorKey(dir: Int) {
+        val key = SoftKey()
+        key.code = if (dir < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+        mInputView.responseKeyEvent(key)
+    }
+
+    private fun updateEdgeCursor(x: Float) {
+        if (width <= 0) {
+            edgeCursorMover.cancel()
+            return
+        }
+        val wasOnEdge = edgeCursorMover.dir != 0
+        edgeCursorMover.update(x, width, resources.displayMetrics.density)
+        if (wasOnEdge && edgeCursorMover.dir == 0) lastEventX = x
+    }
+
+    private fun handleCursorDrag(currentX: Float) {
+        val step = currentX - lastEventX
+        if (abs(step) < dragSpeed) return
+        sendCursorKey(if (step < 0) -1 else 1)
+        lastEventX = currentX
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(me: MotionEvent): Boolean {
-        var result = false
+        if (!mCenterModeMove) return super.onTouchEvent(me)
         val currentX = me.x
-        if (me.action == MotionEvent.ACTION_DOWN){
-            lastEventX = currentX
-            result = true
-        } else {
-            val relDiffX = abs(currentX - lastEventX)
-            val spaceSwipeMoveCursorSpeed = AppPrefs.getInstance().keyboardSetting.spaceSwipeMoveCursorSpeed.getValue()
-            if (relDiffX > spaceSwipeMoveCursorSpeed && mCenterModeMove) {  // 左右滑动
-                val key = SoftKey()
-                key.code = if (currentX < lastEventX) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
-                mInputView.responseKeyEvent(key)
+        when (me.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                edgeCursorMover.cancel()
                 lastEventX = currentX
-                result = true
+                dragSpeed = AppPrefs.getInstance().keyboardSetting.spaceSwipeMoveCursorSpeed
+                    .getValue().toFloat().coerceAtLeast(1f)
+                return true
             }
+            MotionEvent.ACTION_MOVE -> {
+                if (!edgeCursorMover.running) handleCursorDrag(currentX)
+                updateEdgeCursor(currentX)
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                edgeCursorMover.cancel()
+                return true
+            }
+            else -> return true
         }
-        return result
+    }
+
+    override fun onDetachedFromWindow() {
+        edgeCursorMover.cancel()
+        super.onDetachedFromWindow()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

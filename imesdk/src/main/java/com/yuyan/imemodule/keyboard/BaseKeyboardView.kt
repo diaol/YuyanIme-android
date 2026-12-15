@@ -125,7 +125,8 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
                 val x = me.getX(actionIndex)
                 val y = me.getY(actionIndex)
                 motionEventQueue.offer(PendingDown(me.getPointerId(actionIndex), false, x, y))
-                removeMessages()
+                cancelPendingKeyMessages()
+                edgeCursorMover.cancel()
                 val keyIndex = getKeyIndices(x.toInt(), y.toInt())
                 if(keyIndex != null) {
                     InputFeedbacks.clickFeedback(this, keyIndex.code)
@@ -203,14 +204,14 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
             MotionEvent.ACTION_UP -> {
                 mCurrentKey?.onReleased()
                 mCurrentKey = getKeyIndices(me.x.toInt(), me.y.toInt())
-                removeMessages()
+                cancelPendingKeyMessages()
                 if (!mAbortKey && !mLongPressKey && gestureMode == GestureMode.None && mCurrentKey != null) {
                     mService?.responseKeyEvent(mCurrentKey!!)
                 }
                 resetGestureState()
             }
             MotionEvent.ACTION_CANCEL -> {
-                removeMessages()
+                cancelPendingKeyMessages()
                 resetGestureState()
             }
         }
@@ -229,6 +230,7 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
     private var downKey: SoftKey? = null
     private var gestureMode = GestureMode.None
     private var gestureConfig: GestureConfig? = null
+    private val edgeCursorMover = EdgeCursorAutoMover { dir, x -> onEdgeCursorStep(dir, x) }
     private val touchSlop: Float by lazy { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
     // 左滑超过该距离进入加速删除
     private val fastDeleteThreshold: Float
@@ -278,6 +280,7 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
     }
 
     private fun resetGestureState() {
+        edgeCursorMover.cancel()
         totalDistanceX = 0f
         totalDistanceY = 0f
         fastDeleteLatched = false
@@ -300,7 +303,10 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
         updateFastDeleteLatch()
         repeatDirection = calcRepeatDirection()
         when (gestureMode) {
-            GestureMode.SwipeCursor -> handleSpaceCursor(me.x)
+            GestureMode.SwipeCursor -> {
+                updateEdgeCursor(me.x)
+                if (!edgeCursorMover.running) handleSpaceCursor(me.x)
+            }
             GestureMode.PopupSymbol -> popupComponent.changeFocus(me.x - downX, me.y - downY)
             GestureMode.PopupMenu -> handleMenuGesture()
             GestureMode.SwipeSymbol, GestureMode.Aborted -> Unit // 已经处理过，等待抬手
@@ -326,7 +332,9 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
             if (config.spaceCursorEnabled && (key.code == KeyEvent.KEYCODE_SPACE || key.code == KeyEvent.KEYCODE_0)) {
                 gestureMode = GestureMode.SwipeCursor
                 mAbortKey = true
-                handleSpaceCursor(me.x)
+                cancelPendingKeyMessages()
+                updateEdgeCursor(me.x)
+                if (!edgeCursorMover.running) handleSpaceCursor(me.x)
             }
             return
         }
@@ -338,7 +346,7 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
                 gestureMode = GestureMode.SwipeSymbol
                 mLongPressKey = true
                 mAbortKey = true
-                removeMessages()
+                cancelPendingKeyMessages()
                 mService?.responseLongKeyEvent(Pair(PopupMenuMode.Text, smallLabel))
             }
             return
@@ -367,10 +375,32 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
         val step = currentX - lastStepX
         if (abs(step) < speed) return
         val stepSign = if (step < 0) -1 else 1
-        lastStepX = currentX - stepSign * speed
-        removeMessages()
+        lastStepX = currentX
+        cancelPendingKeyMessages()
         mAbortKey = true
         mService?.responseKeyEvent(SoftKey(code = if (stepSign < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT))
+    }
+
+    /**
+     * 手指停驻在左右边缘时启动连续移动光标，离开边缘、反向或抬手即停
+     */
+    private fun updateEdgeCursor(x: Float) {
+        if (gestureMode != GestureMode.SwipeCursor || width <= 0) {
+            edgeCursorMover.cancel()
+            return
+        }
+        val wasOnEdge = edgeCursorMover.dir != 0
+        edgeCursorMover.update(x, width, resources.displayMetrics.density)
+        if (wasOnEdge && edgeCursorMover.dir == 0) lastStepX = x
+    }
+
+    private fun onEdgeCursorStep(dir: Int, x: Float) {
+        if (gestureMode != GestureMode.SwipeCursor) {
+            edgeCursorMover.cancel()
+            return
+        }
+        lastStepX = x
+        mService?.responseKeyEvent(SoftKey(code = if (dir < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT))
     }
 
     /**
@@ -465,12 +495,11 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
         return true
     }
 
-    private fun removeMessages() {
-        if (mHandler != null) {
-            mHandler!!.removeMessages(MSG_REPEAT)
-            mHandler!!.removeMessages(MSG_LONGPRESS)
-            mHandler!!.removeMessages(MSG_SHOW_PREVIEW)
-        }
+    private fun cancelPendingKeyMessages() {
+        val handler = mHandler ?: return
+        handler.removeMessages(MSG_REPEAT)
+        handler.removeMessages(MSG_LONGPRESS)
+        handler.removeMessages(MSG_SHOW_PREVIEW)
     }
 
     public override fun onDetachedFromWindow() {
@@ -511,7 +540,8 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
     }
 
     open fun closing() {
-        removeMessages()
+        cancelPendingKeyMessages()
+        edgeCursorMover.cancel()
     }
 
     private fun showBalloonText(key: SoftKey) {
