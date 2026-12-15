@@ -132,7 +132,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "candidate_size",
             24,
             IntStringCodec,
-            listOf(20, 22, 24, 26, 28),
+            listOf(18, 21, 24, 30, 40),
             listOf(
                 R.string.candidate_size_small,
                 R.string.candidate_size_smaller,
