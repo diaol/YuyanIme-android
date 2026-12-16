@@ -229,7 +229,25 @@
     <string name="exception_user_data_filename">文件的拓展名不是备份数据</string>
     <string name="exception_user_data_metadata">找不到用户数据的元数据</string>
     <string name="user_data_imported">已导入数据，请重启</string>
-    <string name="confirm_import_user_data">导入用户数据会覆盖本地设置与输入历史，并且在重启应用后才能生效。继续吗？</string>
+    <string name="confirm_import_user_data">导入数据会在重启应用后才能生效。继续吗？</string>
+    <string name="backup_module_settings">设置</string>
+    <string name="backup_module_phrases">常用语</string>
+    <string name="backup_module_user_dict">自造词</string>
+    <string name="backup_module_keyboard_layout">键盘菜单与符号布局</string>
+    <string name="backup_module_themes">自定义主题</string>
+    <string name="backup_module_clipboard">剪贴板历史</string>
+    <string name="backup_module_with_count">%1$s（%2$d 项）</string>
+    <string name="backup_module_none_selected">请至少选择一项</string>
+    <string name="export_user_data_tips">选择要导出的内容；系统词库、opencc 与应用资源不会打包进备份。</string>
+    <string name="import_choose_modules">选择要导入的内容</string>
+    <string name="import_choose_modules_tips">未勾选的模块保持本机现状，导入后需重启应用生效。</string>
+    <string name="import_legacy_tips">检测到旧版备份，将按模块选择恢复。</string>
+    <string name="import_mode_title">如何处理本机已有数据</string>
+    <string name="import_mode_merge">合并：保留本机内容补齐备份（设置与自造词备份为准）</string>
+    <string name="import_mode_overwrite">覆盖：清空本机数据后恢复备份</string>
+    <string name="import_confirm">导入</string>
+    <string name="import_empty_backup">备份中没有可导入的内容</string>
+    <string name="backup_next">下一步</string>
     <string name="restart_channel">应用重启</string>
     <string name="restart_notify_msg">应用已被重启，点击此处打开</string>
 

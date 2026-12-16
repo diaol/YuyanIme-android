@@ -1,12 +1,18 @@
 package com.yuyan.imemodule.ui.fragment
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.pm.PackageManager
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.os.Bundle
+import android.view.ViewGroup
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,7 +21,9 @@ import androidx.preference.PreferenceScreen
 import com.yuyan.imemodule.R
 import com.yuyan.imemodule.application.Launcher
 import com.yuyan.imemodule.manager.PrivacyManager
-import com.yuyan.imemodule.manager.UserDataManager
+import com.yuyan.imemodule.manager.UserDataBackupManager
+import com.yuyan.imemodule.manager.UserDataBackupManager.BackupModule
+import com.yuyan.imemodule.manager.UserDataBackupManager.ImportMode
 import com.yuyan.imemodule.prefs.AppPrefs
 import com.yuyan.imemodule.prefs.behavior.PrivacyMode
 import com.yuyan.imemodule.ui.activity.LauncherActivity
@@ -29,6 +37,7 @@ import com.yuyan.imemodule.view.preference.ManagedPreference
 import com.yuyan.imemodule.view.widget.withLoadingDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import java.io.File
 
 private val imeHideIcon = AppPrefs.getInstance().other.imeHideIcon
 
@@ -43,9 +52,12 @@ private val privacyModeListener = ManagedPreference.OnChangeListener<PrivacyMode
     PrivacyManager.applyMode()
 }
 
+private const val PENDING_IMPORT_FILE = "pending_import.zip"
+
 class OtherSettingsFragment: ManagedPreferenceFragment(AppPrefs.getInstance().other){
 
     private var exportTimestamp = System.currentTimeMillis()
+    private var exportModules: Set<BackupModule> = BackupModule.defaultExport
     private lateinit var exportLauncher: ActivityResultLauncher<String>
     private lateinit var importLauncher: ActivityResultLauncher<String>
 
@@ -69,22 +81,20 @@ class OtherSettingsFragment: ManagedPreferenceFragment(AppPrefs.getInstance().ot
                 val ctx = requireContext()
                 val cr = ctx.contentResolver
                 lifecycleScope.withLoadingDialog(ctx) {
-                    withContext(NonCancellable + Dispatchers.IO) {
+                    withContext(Dispatchers.IO) {
                         val name = cr.queryFileName(uri) ?: return@withContext
                         if (!name.endsWith(".zip")) {
                             ctx.importErrorDialog(R.string.exception_user_data_filename, name)
                             return@withContext
                         }
                         try {
-                            val inputStream = cr.openInputStream(uri)!!
-                            UserDataManager.import(inputStream).getOrThrow()
-                            lifecycleScope.launch(NonCancellable + Dispatchers.Main) {
-                                delay(400L)
-                                AppUtil.exit()
+                            val cacheFile = File(ctx.cacheDir, PENDING_IMPORT_FILE).also { it.delete() }
+                            cr.openInputStream(uri)!!.use { input ->
+                                cacheFile.outputStream().use { output -> input.copyTo(output) }
                             }
+                            val info = UserDataBackupManager.inspect(cacheFile.inputStream()).getOrThrow()
                             withContext(Dispatchers.Main) {
-                                AppUtil.showRestartNotification(ctx)
-                                Toast.makeText(ctx, R.string.user_data_imported, Toast.LENGTH_SHORT).show()
+                                showImportModuleDialog(ctx, cacheFile, info)
                             }
                         } catch (e: Exception) {
                             ctx.importErrorDialog(e)
@@ -100,7 +110,7 @@ class OtherSettingsFragment: ManagedPreferenceFragment(AppPrefs.getInstance().ot
                     withContext(NonCancellable + Dispatchers.IO) {
                         try {
                             val outputStream = ctx.contentResolver.openOutputStream(uri)!!
-                            UserDataManager.export(outputStream).getOrThrow()
+                            UserDataBackupManager.export(outputStream, exportModules).getOrThrow()
                         } catch (e: Exception) {
                             ctx.importErrorDialog(e)
                         }
@@ -112,21 +122,154 @@ class OtherSettingsFragment: ManagedPreferenceFragment(AppPrefs.getInstance().ot
     override fun onPreferenceUiCreated(screen: PreferenceScreen) {
         val ctx = requireContext()
         screen.addPreference(R.string.export_user_data) {
-            lifecycleScope.launch {
+            showExportModuleDialog(ctx) { selected ->
+                exportModules = selected
                 exportTimestamp = System.currentTimeMillis()
                 exportLauncher.launch("yuyanIme_${TimeUtils.iso8601UTCDateTime(exportTimestamp)}.zip")
             }
         }
         screen.addPreference(R.string.import_user_data) {
-            AlertDialog.Builder(ctx)
-                .setIconAttribute(android.R.attr.alertDialogIcon)
-                .setTitle(R.string.import_user_data)
-                .setMessage(R.string.confirm_import_user_data)
-                .setPositiveButton(android.R.string.ok) { _, _ ->
-                    importLauncher.launch("application/zip")
+            importLauncher.launch("application/zip")
+        }
+    }
+
+    private fun moduleLabel(ctx: Context, module: BackupModule, count: Int?): String {
+        val name = ctx.getString(module.labelRes)
+        return if (count == null) name else ctx.getString(R.string.backup_module_with_count, name, count)
+    }
+
+    private fun showModuleSelectionDialog(
+        ctx: Context,
+        titleRes: Int,
+        message: String,
+        labels: List<String>,
+        checked: BooleanArray,
+        onCancel: (() -> Unit)? = null,
+        onConfirm: (BooleanArray) -> Unit,
+    ) {
+        val density = ctx.resources.displayMetrics.density
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((24 * density).toInt(), (8 * density).toInt(), (24 * density).toInt(), (8 * density).toInt())
+        }
+        container.addView(TextView(ctx).apply {
+            text = message
+            textSize = 14f
+            setPadding(0, 0, 0, (8 * density).toInt())
+        })
+        labels.forEachIndexed { index, label ->
+            container.addView(CheckBox(ctx).apply {
+                text = label
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+                isChecked = checked[index]
+                setOnCheckedChangeListener { _, isChecked -> checked[index] = isChecked }
+            })
+        }
+        AlertDialog.Builder(ctx)
+            .setTitle(titleRes)
+            .setView(ScrollView(ctx).apply { addView(container) })
+            .setPositiveButton(android.R.string.ok) { _, _ -> onConfirm(checked) }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> onCancel?.invoke() }
+            .setOnCancelListener { onCancel?.invoke() }
+            .show()
+    }
+
+    private fun showExportModuleDialog(ctx: Context, onConfirm: (Set<BackupModule>) -> Unit) {
+        val modules = BackupModule.entries
+        val checked = BooleanArray(modules.size) { modules[it] in BackupModule.defaultExport }
+        showModuleSelectionDialog(
+            ctx = ctx,
+            titleRes = R.string.export_user_data,
+            message = ctx.getString(R.string.export_user_data_tips),
+            labels = modules.map { moduleLabel(ctx, it, null) },
+            checked = checked,
+        ) { result ->
+            val selected = modules.filterIndexed { index, _ -> result[index] }.toSet()
+            if (selected.isEmpty()) {
+                Toast.makeText(ctx, R.string.backup_module_none_selected, Toast.LENGTH_SHORT).show()
+            } else {
+                onConfirm(selected)
+            }
+        }
+    }
+
+    private fun showImportModuleDialog(ctx: Context, cacheFile: File, info: UserDataBackupManager.BackupInfo) {
+        val available = BackupModule.entries.filter { it in info.modules }
+        if (available.isEmpty()) {
+            cacheFile.delete()
+            lifecycleScope.launch {
+                ctx.importErrorDialog(R.string.import_empty_backup)
+            }
+            return
+        }
+        val checked = BooleanArray(available.size) { available[it] in BackupModule.defaultImport }
+        val labels = available.map { module ->
+            moduleLabel(ctx, module, info.modules[module])
+        }.toTypedArray()
+        val tips = ctx.getString(R.string.import_choose_modules_tips) +
+            if (info.legacy) "\n" + ctx.getString(R.string.import_legacy_tips) else ""
+        showModuleSelectionDialog(
+            ctx = ctx,
+            titleRes = R.string.import_choose_modules,
+            message = tips,
+            labels = labels.toList(),
+            checked = checked,
+            onCancel = { cacheFile.delete() },
+        ) { result ->
+            val selected = available.filterIndexed { index, _ -> result[index] }.toSet()
+            if (selected.isEmpty()) {
+                Toast.makeText(ctx, R.string.backup_module_none_selected, Toast.LENGTH_SHORT).show()
+                cacheFile.delete()
+            } else {
+                showImportModeDialog(ctx, cacheFile, selected)
+            }
+        }
+    }
+
+    private fun showImportModeDialog(ctx: Context, cacheFile: File, modules: Set<BackupModule>) {
+        val modeLabels = arrayOf(
+            ctx.getString(R.string.import_mode_merge),
+            ctx.getString(R.string.import_mode_overwrite)
+        )
+        var choice = 0
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.import_mode_title)
+            .setSingleChoiceItems(modeLabels, choice) { _, which -> choice = which }
+            .setPositiveButton(R.string.import_confirm) { _, _ ->
+                val mode = if (choice == 0) ImportMode.MERGE else ImportMode.OVERWRITE
+                performImport(ctx, cacheFile, modules, mode)
+            }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> cacheFile.delete() }
+            .setOnCancelListener { cacheFile.delete() }
+            .show()
+    }
+
+    private fun performImport(
+        ctx: Context,
+        cacheFile: File,
+        modules: Set<BackupModule>,
+        mode: ImportMode,
+    ) {
+        lifecycleScope.withLoadingDialog(ctx) {
+            withContext(NonCancellable + Dispatchers.IO) {
+                try {
+                    UserDataBackupManager.import(cacheFile.inputStream(), modules, mode).getOrThrow()
+                    cacheFile.delete()
+                    lifecycleScope.launch(NonCancellable + Dispatchers.Main) {
+                        delay(400L)
+                        AppUtil.exit()
+                    }
+                    withContext(Dispatchers.Main) {
+                        AppUtil.showRestartNotification(ctx)
+                        Toast.makeText(ctx, R.string.user_data_imported, Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    ctx.importErrorDialog(e)
                 }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
+            }
         }
     }
 }

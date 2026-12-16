@@ -13,10 +13,12 @@ fun ZipInputStream.extract(destDir: File): List<File> {
         if (!entry.isDirectory) {
             val file = File(destDir, entry.name)
             if (!file.canonicalPath.startsWith(canonicalDest)) throw SecurityException()
+            file.parentFile?.mkdirs()
             copyTo(file.outputStream())
         } else {
             val dir = File(destDir, entry.name)
-            dir.mkdir()
+            if (!dir.canonicalPath.startsWith(canonicalDest)) throw SecurityException()
+            dir.mkdirs()
         }
         entry = nextEntry
     }
