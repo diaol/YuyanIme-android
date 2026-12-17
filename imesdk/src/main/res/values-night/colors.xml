@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="feedback_accent">#4C8DFF</color>
+    <color name="feedback_track">#48484A</color>
+    <color name="feedback_track_off">#39393D</color>
+    <color name="feedback_field">#2C2C2E</color>
+    <color name="feedback_card">#1C1C1E</color>
+    <color name="feedback_page">#000000</color>
+    <color name="feedback_label">#8E8E93</color>
+    <color name="feedback_title">#F2F2F7</color>
+    <color name="feedback_separator">#3A3A3C</color>
+</resources>

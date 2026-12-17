@@ -58,7 +58,7 @@
     <string name="keyboard_menu_lock_english">锁定英语键盘(下次弹出保持英语模式)</string>
     <string name="input_methods">输入法</string>
     <string name="advanced">高级</string>
-    <string name="button_vibration_amplitude">触感强度</string>
+    <string name="button_vibration_amplitude">按键振动</string>
     <string name="clipboard_listening">记录剪贴板历史</string>
     <string name="clipboard_limit">剪贴板历史记录上限</string>
     <string name="clipboard_layout_compact_mode">剪贴板布局</string>

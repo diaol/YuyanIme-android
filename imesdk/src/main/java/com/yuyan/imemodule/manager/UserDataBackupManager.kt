@@ -137,6 +137,8 @@ object UserDataBackupManager {
         "privacy_mode",
         "clipboard_suggest_shown_time",
         "key_press_feedback_keys_migrated",
+        "key_press_sound_volume",
+        "key_press_vibration_amplitude",
         "candidate_text_size_migrated_v2",
     )
 

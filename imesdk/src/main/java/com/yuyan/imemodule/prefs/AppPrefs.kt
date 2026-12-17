@@ -53,8 +53,10 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val fullDisplayCenterMode = string("full_display_center_mode", FullDisplayCenterMode.MoveCursor.name)     //全面屏键盘优化：中间区域
         val fullDisplayBarHeightRatio = float("full_display_bar_height_ratio", 0.25f)     //全面屏键盘优化：优化条高度比例
 
-        val soundOnKeyPress = int("key_press_sound_volume",0)     //按键音量
-        val vibrationAmplitude = int("key_press_vibration_amplitude", 0)     //触感强度
+        val keyPressSoundEnable = bool("key_press_sound_enable", true)     //按键音效开关
+        val keyPressSoundLevel = int("key_press_sound_level", 50)     //按键音量 0-100
+        val keyPressVibrationEnable = bool("key_press_vibration_enable", true)     //按键振动开关
+        val keyPressVibrationLevel = int("key_press_vibration_level", 1)     //按键振动 1 跟随系统 / 2-6 由弱到强
 
         val privacyPolicySure = bool("privacy_policy_sure", false) //是否同意隐私政策
     }
@@ -374,8 +376,6 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
     companion object {
         private var instance: AppPrefs? = null
 
-        private const val feedbackKeysMigrated = "key_press_feedback_keys_migrated"
-
         private const val candidateTextSizeMigrated = "candidate_text_size_migrated_v2"
 
         // 候选词字号从 25~100% 改为五档 dp 值（20/22/24/26/28），默认档保持改造前的观感
@@ -404,27 +404,12 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             }
         }
 
-        // 音量与触感曾经写反了键名，改名后把老数据换到各自的键上，只搬一次
-        private fun migrateFeedbackKeys(sharedPreferences: SharedPreferences) {
-            if (sharedPreferences.getBoolean(feedbackKeysMigrated, false)) {
-                return
-            }
-            val sound = sharedPreferences.getInt("key_press_vibration_amplitude", 0)
-            val vibration = sharedPreferences.getInt("key_press_sound_volume", 0)
-            sharedPreferences.edit {
-                putInt("key_press_sound_volume", sound)
-                putInt("key_press_vibration_amplitude", vibration)
-                putBoolean(feedbackKeysMigrated, true)
-            }
-        }
-
         /**
          * MUST call before use
          */
         fun init(sharedPreferences: SharedPreferences) {
             if (instance != null)
                 return
-            migrateFeedbackKeys(sharedPreferences)
             migrateCandidateTextSize(sharedPreferences)
             instance = AppPrefs(sharedPreferences)
             sharedPreferences.registerOnSharedPreferenceChangeListener(getInstance().onSharedPreferenceChangeListener)

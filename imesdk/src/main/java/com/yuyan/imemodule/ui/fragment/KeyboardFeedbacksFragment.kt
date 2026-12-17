@@ -1,175 +1,197 @@
 package com.yuyan.imemodule.ui.fragment
 
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ScrollView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.view.setMargins
 import androidx.fragment.app.Fragment
 import com.yuyan.imemodule.R
+import com.yuyan.imemodule.keyboard.KeyboardManager
 import com.yuyan.imemodule.prefs.AppPrefs
 import com.yuyan.imemodule.prefs.InputFeedbacks
-import com.yuyan.imemodule.utils.DevicesUtils.sp2px
-import com.yuyan.imemodule.keyboard.KeyboardManager
-import com.yuyan.imemodule.view.widget.seekbar.SignSeekBar
+import com.yuyan.imemodule.view.widget.FeedbackSlider
 import splitties.dimensions.dp
-import splitties.views.dsl.appcompat.switch
-import splitties.views.dsl.constraintlayout.above
-import splitties.views.dsl.constraintlayout.before
-import splitties.views.dsl.constraintlayout.below
-import splitties.views.dsl.constraintlayout.constraintLayout
-import splitties.views.dsl.constraintlayout.endOfParent
-import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.matchConstraints
-import splitties.views.dsl.constraintlayout.startOfParent
-import splitties.views.dsl.constraintlayout.topOfParent
-import splitties.views.dsl.constraintlayout.topToTopOf
 import splitties.views.dsl.core.add
+import splitties.views.dsl.core.horizontalLayout
+import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.textView
+import splitties.views.dsl.core.verticalLayout
 import splitties.views.dsl.core.wrapContent
-import splitties.views.gravityVerticalCenter
+import kotlin.math.roundToInt
 
-
-class KeyboardFeedbacksFragment : Fragment(){
+class KeyboardFeedbacksFragment : Fragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View = with(requireContext()) {
+        val ctx = requireContext()
+        val soundEnable by AppPrefs.getInstance().internal.keyPressSoundEnable
+        val soundLevel by AppPrefs.getInstance().internal.keyPressSoundLevel
+        val vibrationEnable by AppPrefs.getInstance().internal.keyPressVibrationEnable
+        val vibrationLevel by AppPrefs.getInstance().internal.keyPressVibrationLevel
 
-        val soundOnKeyPress by AppPrefs.getInstance().internal.soundOnKeyPress
-        val vibrationAmplitude by AppPrefs.getInstance().internal.vibrationAmplitude
+        val accent = getColor(R.color.feedback_accent)
+        val track = getColor(R.color.feedback_track)
+        val trackOff = getColor(R.color.feedback_track_off)
+        val detailColor = getColor(R.color.feedback_label)
+        val titleColor = getColor(R.color.feedback_title)
+        val soundLabels = resources.getStringArray(R.array.sound_labels)
+        val vibrationTitles = resources.getStringArray(R.array.vibrate_labels)
+        var currentVibrationLevel = vibrationLevel.coerceIn(1, 6)
+        var lastPreviewVibrationLevel = currentVibrationLevel
 
-        val soundSeekBar =  SignSeekBar(context)
-        soundSeekBar.getConfigBuilder()
-            .min(0f).max(40f).progress(soundOnKeyPress.toFloat()).sectionCount(4)
-            .secondTrackColor(getColor(android.R.color.holo_green_light))
-            .showThumbShadow(true)
-            .bottomSidesLabels(resources.getStringArray(R.array.sound_labels))
-            .thumbBgAlpha(0.3f)
-            .thumbRadius(dp(2))
-            .thumbRadiusOnDragging(dp(2))
-            .thumbRatio(0.7f)
-            .touchToSeek()
-            .sectionTextSize(sp2px(5))
-            .sectionTextPosition(SignSeekBar.TextPosition.BELOW_SECTION_MARK)
-            .trackColor(getColor(R.color.color_gray))
-            .trackSize(dp(2))
-            .build()
+        val soundSlider = FeedbackSlider(ctx).apply {
+            minValue = 0f
+            maxValue = 100f
+            step = 1f
+            value = soundLevel.coerceIn(0, 100).toFloat()
+            accentColor = accent
+            trackColor = track
+            labelColor = detailColor
+            isEnabled = soundEnable
+        }
 
-        val soundSwitch= switch {
-            isChecked = soundOnKeyPress < 5 || soundOnKeyPress > 10
-            soundSeekBar.isEnabled = soundOnKeyPress < 5 || soundOnKeyPress > 10
+        val switchStates = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        val soundSwitch = SwitchCompat(ctx).apply {
+            isChecked = soundEnable
+            trackTintList = ColorStateList(switchStates, intArrayOf(accent, trackOff))
+            thumbTintList = ColorStateList(switchStates, intArrayOf(Color.WHITE, Color.WHITE))
             setOnCheckedChangeListener { _, isChecked ->
-                if(isChecked){
-                    soundSeekBar.setProgress(0f)
-                    AppPrefs.getInstance().internal.soundOnKeyPress.setValue(0)
-                    soundSeekBar.isEnabled = true
-                } else {
-                    soundSeekBar.setProgress(10f)
-                    AppPrefs.getInstance().internal.soundOnKeyPress.setValue(10)
-                    soundSeekBar.isEnabled = false
+                AppPrefs.getInstance().internal.keyPressSoundEnable.setValue(isChecked)
+                soundSlider.isEnabled = isChecked
+                if (isChecked) {
+                    InputFeedbacks.soundEffect(InputFeedbacks.SoundEffect.Standard)
                 }
             }
         }
 
-        soundSeekBar.setOnProgressChangedListener(object : SignSeekBar.OnProgressChangedListener {
-            override fun onProgressChanged(signSeekBar: SignSeekBar, progress: Int, progressFloat: Float, fromUser: Boolean) {}
-            override fun getProgressOnFinally(signSeekBar: SignSeekBar, progress: Int, progressFloat: Float, fromUser: Boolean) {}
-            override fun getProgressOnActionUp(signSeekBar: SignSeekBar, progress: Int, progressFloat: Float) {
-                AppPrefs.getInstance().internal.soundOnKeyPress.setValue(progress)
-                InputFeedbacks.soundEffect(InputFeedbacks.SoundEffect.Standard)
-            }
-        })
-
-       val vibrateSeekBar =  SignSeekBar(context)
-        vibrateSeekBar.getConfigBuilder()
-            .min(0f).max(4f).progress(vibrationAmplitude.toFloat()).sectionCount(4)
-            .secondTrackColor(getColor(android.R.color.holo_green_light))
-            .showThumbShadow(true)
-            .bottomSidesLabels(resources.getStringArray(R.array.vibrate_labels))
-            .thumbBgAlpha(0.3f)
-            .thumbRadius(dp(4))
-            .thumbRadiusOnDragging(dp(10))
-            .thumbRatio(0.7f)
-            .touchToSeek()
-            .sectionTextSize(sp2px(5))
-            .autoAdjustSectionMark()
-            .sectionTextPosition(SignSeekBar.TextPosition.BELOW_SECTION_MARK)
-            .trackColor(getColor(R.color.color_gray))
-            .trackSize(dp(4))
-            .build()
-
-        val vibrationSwitch = switch {
-            isChecked = vibrationAmplitude != 1
-            vibrateSeekBar.isEnabled = vibrationAmplitude != 1
-            setOnCheckedChangeListener { _, isChecked ->
-                if(isChecked){
-                    vibrateSeekBar.setProgress(0f)
-                    AppPrefs.getInstance().internal.vibrationAmplitude.setValue(0)
-                    vibrateSeekBar.isEnabled = true
-                } else {
-                    vibrateSeekBar.setProgress(1f)
-                    AppPrefs.getInstance().internal.vibrationAmplitude.setValue(1)
-                    vibrateSeekBar.isEnabled = false
+        soundSlider.onValueChanged = { value, fromUser, settled ->
+            if (fromUser && settled) {
+                val level = value.roundToInt().coerceIn(0, 100)
+                AppPrefs.getInstance().internal.keyPressSoundLevel.setValue(level)
+                if (soundSwitch.isChecked) {
+                    InputFeedbacks.soundEffect(InputFeedbacks.SoundEffect.Standard)
                 }
             }
         }
 
-        vibrateSeekBar.setOnProgressChangedListener(object : SignSeekBar.OnProgressChangedListener {
-            override fun onProgressChanged(signSeekBar: SignSeekBar, progress: Int, progressFloat: Float, fromUser: Boolean) { }
-            override fun getProgressOnActionUp(signSeekBar: SignSeekBar, progress: Int, progressFloat: Float) {}
+        val vibrationSlider = FeedbackSlider(ctx).apply {
+            minValue = 1f
+            maxValue = 6f
+            step = 1f
+            value = currentVibrationLevel.toFloat()
+            labels = vibrationTitles
+            accentColor = accent
+            trackColor = track
+            labelColor = detailColor
+            isEnabled = vibrationEnable
+        }
 
-            override fun getProgressOnFinally(signSeekBar: SignSeekBar, progress: Int, progressFloat: Float, fromUser: Boolean) {
-                AppPrefs.getInstance().internal.vibrationAmplitude.setValue(progress)
-                InputFeedbacks.hapticFeedback(signSeekBar)
+        val vibrationSwitch = SwitchCompat(ctx).apply {
+            isChecked = vibrationEnable
+            trackTintList = ColorStateList(switchStates, intArrayOf(accent, trackOff))
+            thumbTintList = ColorStateList(switchStates, intArrayOf(Color.WHITE, Color.WHITE))
+            setOnCheckedChangeListener { _, isChecked ->
+                AppPrefs.getInstance().internal.keyPressVibrationEnable.setValue(isChecked)
+                vibrationSlider.isEnabled = isChecked
+                if (isChecked) {
+                    InputFeedbacks.hapticFeedback(this)
+                }
             }
-        })
-
-        val soundTitle = textView {
-            setText(R.string.button_sound_volume)
-            textSize = 16f
-            gravity = gravityVerticalCenter
         }
 
-        val vibrationTitle = textView {
-            setText(R.string.button_vibration_amplitude)
-            textSize = 16f
-            gravity = gravityVerticalCenter
+        vibrationSlider.onValueChanged = { value, fromUser, settled ->
+            if (fromUser) {
+                val level = value.roundToInt().coerceIn(1, 6)
+                currentVibrationLevel = level
+                if (settled) {
+                    AppPrefs.getInstance().internal.keyPressVibrationLevel.setValue(level)
+                    if (level != lastPreviewVibrationLevel) {
+                        lastPreviewVibrationLevel = level
+                        InputFeedbacks.hapticFeedback(vibrationSlider)
+                    }
+                }
+            }
         }
 
-        constraintLayout {
-            val lineHeight = dp(48)
-            val itemMargin = dp(30)
-            add(soundTitle, lParams(matchConstraints, lineHeight) {
-                topOfParent()
-                startOfParent(itemMargin)
-                before(soundSwitch)
-                above(soundSeekBar)
-            })
-            add(soundSwitch, lParams(matchConstraints, lineHeight) {
-                topToTopOf(soundTitle)
-                endOfParent(itemMargin)
-            })
-            add(soundSeekBar, lParams(width = matchParent, height = wrapContent) {
-                below(soundTitle)
-                startOfParent(itemMargin)
-                endOfParent(itemMargin)
-                above(vibrationTitle)
+        val content = verticalLayout {
+            setBackgroundColor(getColor(R.color.feedback_page))
+            add(View(ctx), lParams(matchParent, dp(10)))
+
+            add(verticalLayout {
+                setBackgroundColor(getColor(R.color.feedback_card))
+                setPadding(dp(16), dp(12), dp(16), dp(16))
+                add(horizontalLayout {
+                    gravity = Gravity.CENTER_VERTICAL
+                    add(textView {
+                        setText(R.string.button_sound_volume)
+                        textSize = 16f
+                        setTextColor(titleColor)
+                    }, lParams(width = 0, height = dp(44), weight = 1f))
+                    add(soundSwitch, lParams(wrapContent, wrapContent))
+                }, lParams(matchParent, wrapContent))
+                add(horizontalLayout {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setBackgroundResource(R.drawable.feedback_slider_field_bg)
+                    setPadding(dp(18), 0, dp(18), 0)
+                    add(textView {
+                        setText(soundLabels[0])
+                        textSize = 13f
+                        setTextColor(detailColor)
+                    }, lParams(wrapContent, wrapContent))
+                    add(soundSlider, lParams(width = 0, height = wrapContent, weight = 1f).apply {
+                        setMargins(dp(11), 0, dp(12), 0)
+                    })
+                    add(textView {
+                        setText(soundLabels[1])
+                        textSize = 13f
+                        setTextColor(detailColor)
+                    }, lParams(wrapContent, wrapContent))
+                }, lParams(matchParent, dp(60)).apply {
+                    topMargin = dp(12)
+                })
+            }, lParams(matchParent, wrapContent))
+
+            add(View(ctx).apply {
+                setBackgroundColor(getColor(R.color.feedback_separator))
+            }, lParams(matchParent, dp(1)).apply {
+                setMargins(dp(12), 0, dp(12), 0)
             })
 
-            add(vibrationTitle, lParams(matchConstraints, lineHeight) {
-                below(soundSeekBar)
-                startOfParent(itemMargin)
-                topToTopOf(soundSeekBar, itemMargin)
-                above(vibrateSeekBar)
-            })
-            add(vibrationSwitch, lParams(matchConstraints, lineHeight) {
-                topToTopOf(vibrationTitle)
-                endOfParent(itemMargin)
-            })
-            add(vibrateSeekBar, lParams(width = matchParent, height = wrapContent) {
-                below(vibrationTitle)
-                startOfParent(itemMargin)
-                endOfParent(itemMargin)
-            })
+            add(verticalLayout {
+                setBackgroundColor(getColor(R.color.feedback_card))
+                setPadding(dp(16), dp(12), dp(16), dp(16))
+                add(horizontalLayout {
+                    gravity = Gravity.CENTER_VERTICAL
+                    add(textView {
+                        setText(R.string.button_vibration_amplitude)
+                        textSize = 16f
+                        setTextColor(titleColor)
+                    }, lParams(width = 0, height = dp(44), weight = 1f))
+                    add(vibrationSwitch, lParams(wrapContent, wrapContent))
+                }, lParams(matchParent, wrapContent))
+                add(verticalLayout {
+                    setBackgroundResource(R.drawable.feedback_slider_field_bg)
+                    setPadding(dp(18), dp(8), dp(18), dp(10))
+                    add(vibrationSlider, lParams(matchParent, wrapContent))
+                }, lParams(matchParent, wrapContent).apply {
+                    topMargin = dp(12)
+                })
+            }, lParams(matchParent, wrapContent))
+
+            add(View(ctx), lParams(matchParent, dp(10)))
+        }
+
+        ScrollView(ctx).apply {
+            isFillViewport = true
+            setBackgroundColor(getColor(R.color.feedback_page))
+            addView(content, FrameLayout.LayoutParams(matchParent, wrapContent))
         }
     }
 

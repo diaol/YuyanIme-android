@@ -1,75 +1,113 @@
 package com.yuyan.imemodule.prefs
 
-import android.media.AudioManager
+import android.media.AudioAttributes
+import android.media.SoundPool
 import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.View
+import com.yuyan.imemodule.R
 import com.yuyan.imemodule.application.Launcher
-import com.yuyan.imemodule.utils.audioManager
 import com.yuyan.imemodule.utils.vibrator
 
 object InputFeedbacks {
-    private val soundOnKeyPress by AppPrefs.getInstance().internal.soundOnKeyPress
-    private val vibrationAmplitude by AppPrefs.getInstance().internal.vibrationAmplitude
+    private val soundEnable by AppPrefs.getInstance().internal.keyPressSoundEnable
+    private val soundLevel by AppPrefs.getInstance().internal.keyPressSoundLevel
+    private val vibrationEnable by AppPrefs.getInstance().internal.keyPressVibrationEnable
+    private val vibrationLevel by AppPrefs.getInstance().internal.keyPressVibrationLevel
     private val vibrator = Launcher.instance.context.vibrator
     private val hasAmplitudeControl = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl()
-    private val audioManager = Launcher.instance.context.audioManager
+
+    // 2-6 档位对应弱、较弱、适中、较强、强
+    private val vibrationDurations = longArrayOf(10L, 12L, 15L, 18L, 22L)
+    private val vibrationAmplitudes = intArrayOf(90, 130, 175, 215, 255)
+
+    private val soundPool: SoundPool by lazy {
+        SoundPool.Builder()
+            .setMaxStreams(4)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            .build()
+    }
+
+    private val soundIds: Map<SoundEffect, Int> by lazy {
+        val context = Launcher.instance.context
+        mapOf(
+            SoundEffect.Standard to soundPool.load(context, R.raw.keypress_standard, 1),
+            SoundEffect.SpaceBar to soundPool.load(context, R.raw.keypress_space, 1),
+            SoundEffect.Delete to soundPool.load(context, R.raw.keypress_delete, 1),
+            SoundEffect.Return to soundPool.load(context, R.raw.keypress_return, 1),
+        )
+    }
 
     /**
-     * 触感反馈
+     * 触感反馈：1 跟随系统按键触感、2-6 由弱到强；开关关闭时不振动
      */
     fun hapticFeedback(view: View?) {
-        view ?: return
-        val duration = when (vibrationAmplitude) {
-            0 -> {
-                @Suppress("DEPRECATION")
-                val flags = HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING or HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, flags)
-                0L
+        if (!vibrationEnable) return
+        when (val level = vibrationLevel.coerceIn(1, 6)) {
+            1 -> {
+                // 免系统触感开关与 View 开关影响，跟随系统按键触感
+                val flags = HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING or
+                    HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
+                val handled = view?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, flags) ?: false
+                if (!handled) vibrate(10L, 128)
             }
-            1 -> 0L
-            2 -> 5L
-            3 -> 30L
-            else -> 50L
+            else -> {
+                val index = level - 2
+                vibrate(vibrationDurations[index], vibrationAmplitudes[index])
+            }
         }
-        if (duration != 0L) {
-            if (hasAmplitudeControl) {
-                vibrator.vibrate(VibrationEffect.createOneShot(duration, -1))
+    }
+
+    private fun vibrate(duration: Long, amplitude: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val effect = VibrationEffect.createOneShot(
+                duration,
+                if (hasAmplitudeControl) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // 部分 ROM（如 MIUI）按 usage 分流触感强度，走 HARDWARE_FEEDBACK 才不被
+                // TOUCH / IME 关闭或「静音震动」过滤，也不会忽略线性马达振幅
+                vibrator.vibrate(
+                    effect,
+                    VibrationAttributes.createForUsage(VibrationAttributes.USAGE_HARDWARE_FEEDBACK)
+                )
             } else {
-                @Suppress("DEPRECATION")
-                vibrator.vibrate(duration)
+                vibrator.vibrate(effect)
             }
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(duration)
         }
     }
 
     enum class SoundEffect {
         Standard, SpaceBar, Delete, Return;
+
         companion object {
             fun fromKeyCode(keyCode: Int): SoundEffect = when (keyCode) {
-                KeyEvent.KEYCODE_DEL -> Delete
+                KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL -> Delete
                 KeyEvent.KEYCODE_SPACE -> SpaceBar
-                KeyEvent.KEYCODE_ENTER -> Return
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> Return
                 else -> Standard
             }
         }
     }
 
     fun soundEffect(effect: SoundEffect) {
-        val progress = soundOnKeyPress
-        if (progress in 5..10) return
-        val fx = when (effect) {
-            SoundEffect.Standard -> AudioManager.FX_KEYPRESS_STANDARD
-            SoundEffect.SpaceBar -> AudioManager.FX_KEYPRESS_SPACEBAR
-            SoundEffect.Delete -> AudioManager.FX_KEYPRESS_DELETE
-            SoundEffect.Return -> AudioManager.FX_KEYPRESS_RETURN
-        }
-        if (progress < 5) {
-            audioManager.playSoundEffect(fx, -1f)
-        } else {
-            audioManager.playSoundEffect(fx, (progress - 10) / 30f)
-        }
+        if (!soundEnable) return
+        val level = soundLevel.coerceIn(0, 100)
+        if (level <= 0) return
+        val soundId = soundIds[effect] ?: return
+        val volume = level / 100f
+        soundPool.play(soundId, volume, volume, 1, 0, 1f)
     }
 
     /**
