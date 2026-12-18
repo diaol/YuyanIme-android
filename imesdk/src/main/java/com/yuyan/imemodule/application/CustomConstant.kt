@@ -1,7 +1,5 @@
 package com.yuyan.imemodule.application
 
-import com.yuyan.imemodule.data.flower.FlowerTypefaceMode
-
 /**
  * 用户自定义常量类
  */
@@ -20,8 +18,6 @@ object CustomConstant {
     const val LICENSE_URL = "https://opensource.org/license/bsd-3-clause"
     const val FEEDBACK_TXC_REPO = "https://github.com/gurecn/YuyanIme-android/issues"
 
-    // 花漾字状态
-    var flowerTypeface = FlowerTypefaceMode.Disabled
     // 剪切板/常用语界面锁定
     var lockClipBoardEnable = false
 }

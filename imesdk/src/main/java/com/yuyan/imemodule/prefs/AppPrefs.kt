@@ -9,6 +9,7 @@ import androidx.preference.PreferenceManager
 import com.yuyan.imemodule.R
 import com.yuyan.imemodule.application.Launcher
 import com.yuyan.imemodule.application.CustomConstant
+import com.yuyan.imemodule.data.flower.FlowerTypefaceMode
 import com.yuyan.imemodule.manager.InputModeSwitcher
 import com.yuyan.imemodule.prefs.behavior.ClipboardLayoutMode
 import com.yuyan.imemodule.prefs.behavior.DoublePinyinSchemaMode
@@ -59,6 +60,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val keyPressVibrationLevel = int("key_press_vibration_level", 1)     //按键振动 1 跟随系统 / 2-6 由弱到强
 
         val privacyPolicySure = bool("privacy_policy_sure", false) //是否同意隐私政策
+        val flowerTypefaceDefault = stringLike("flower_typeface_default", FlowerTypefaceMode, FlowerTypefaceMode.Mars) //上次选中的花漾字类型，重新开启时作为默认
     }
 
     inner class Input : ManagedPreferenceCategory(R.string.setting_ime_input, sharedPreferences) {

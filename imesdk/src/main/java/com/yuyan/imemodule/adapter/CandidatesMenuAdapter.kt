@@ -11,7 +11,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.yuyan.imemodule.R
 import com.yuyan.imemodule.callback.OnRecyclerItemClickListener
 import com.yuyan.imemodule.application.CustomConstant
-import com.yuyan.imemodule.data.flower.FlowerTypefaceMode
+import com.yuyan.imemodule.data.flower.FlowerTypefaceState
 import com.yuyan.imemodule.data.theme.ThemeManager
 import com.yuyan.imemodule.data.theme.ThemeManager.activeTheme
 import com.yuyan.imemodule.entity.SkbFunItem
@@ -23,7 +23,6 @@ import com.yuyan.imemodule.keyboard.KeyboardManager
 import com.yuyan.imemodule.keyboard.container.ClipBoardContainer
 import com.yuyan.imemodule.keyboard.container.SymbolContainer
 import com.yuyan.imemodule.manager.InputModeSwitcher
-import com.yuyan.imemodule.singleton.EnvironmentSingleton.Companion.instance
 import splitties.views.padding
 
 /**
@@ -32,8 +31,8 @@ import splitties.views.padding
 class CandidatesMenuAdapter(context: Context?) : RecyclerView.Adapter<CandidatesMenuAdapter.SymbolHolder>() {
     private val inflater: LayoutInflater = LayoutInflater.from(context)
     private var mOnItemClickListener: OnRecyclerItemClickListener? = null
-    private var itemHeight: Int = instance.toolbarIconSize
-    private var mMenuPadding: Int = (instance.toolbarIconSize * 0.0625f).toInt()
+    private var itemHeight: Int = EnvironmentSingleton.instance.toolbarIconSize
+    private var mMenuPadding: Int = (EnvironmentSingleton.instance.toolbarIconSize * 0.0625f).toInt()
     private val menuItems = mutableListOf<SkbFunItem>()
     private val removeBadgeBackground = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
@@ -143,7 +142,7 @@ class CandidatesMenuAdapter(context: Context?) : RecyclerView.Adapter<Candidates
             SkbMenuMode.Mnemonic ->  AppPrefs.getInstance().keyboardSetting.keyboardMnemonic.getValue()
             SkbMenuMode.EmojiInput -> AppPrefs.getInstance().input.emojiInput.getValue()
             SkbMenuMode.OneHanded -> AppPrefs.getInstance().keyboardSetting.oneHandedModSwitch.getValue()
-            SkbMenuMode.FlowerTypeface -> CustomConstant.flowerTypeface != FlowerTypefaceMode.Disabled
+            SkbMenuMode.FlowerTypeface -> FlowerTypefaceState.isEnabled()
             SkbMenuMode.FloatKeyboard -> EnvironmentSingleton.instance.keyboardModeFloat
             SkbMenuMode.ClipBoard -> (KeyboardManager.instance.currentContainer as? ClipBoardContainer)?.getMenuMode() == SkbMenuMode.ClipBoard
             SkbMenuMode.Phrases -> (KeyboardManager.instance.currentContainer as? ClipBoardContainer)?.getMenuMode() == SkbMenuMode.Phrases
@@ -177,8 +176,8 @@ class CandidatesMenuAdapter(context: Context?) : RecyclerView.Adapter<Candidates
     }
 
     fun notifyChanged() {
-        itemHeight = instance.toolbarIconSize
-        mMenuPadding = (instance.toolbarIconSize * 0.0625f).toInt()
+        itemHeight = EnvironmentSingleton.instance.toolbarIconSize
+        mMenuPadding = (EnvironmentSingleton.instance.toolbarIconSize * 0.0625f).toInt()
         removeBadgeBackground.setColor(activeTheme.keyBackgroundColor)
         notifyDataSetChanged()
     }

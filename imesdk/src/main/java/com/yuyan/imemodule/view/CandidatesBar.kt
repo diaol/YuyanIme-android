@@ -21,8 +21,8 @@ import com.yuyan.imemodule.R
 import com.yuyan.imemodule.adapter.CandidatesBarAdapter
 import com.yuyan.imemodule.adapter.CandidatesMenuAdapter
 import com.yuyan.imemodule.callback.CandidateViewListener
-import com.yuyan.imemodule.application.CustomConstant
 import com.yuyan.imemodule.data.flower.FlowerTypefaceMode
+import com.yuyan.imemodule.data.flower.FlowerTypefaceState
 import com.yuyan.imemodule.data.menuSkbFunsPreset
 import com.yuyan.imemodule.data.theme.ThemeManager
 import com.yuyan.imemodule.entity.SkbFunItem
@@ -196,28 +196,19 @@ class CandidatesBar(context: Context?, attrs: AttributeSet?) : RelativeLayout(co
                 setTextColor(ThemeManager.activeTheme.keyTextColor)
                 setPadding(dp(10), 0, 0, 0)
             }
-            val flowerTypefaces = arrayOf(FlowerTypefaceMode.Mars, FlowerTypefaceMode.FlowerVine, FlowerTypefaceMode.Messy, FlowerTypefaceMode.Germinate,
-                FlowerTypefaceMode.Fog,FlowerTypefaceMode.ProhibitAccess, FlowerTypefaceMode.Grass, FlowerTypefaceMode.Wind, FlowerTypefaceMode.Disabled)
             val flowerTypefacesName = resources.getStringArray(R.array.FlowerTypeface)
-            if (CustomConstant.flowerTypeface == FlowerTypefaceMode.Disabled) {
-                mLlContainer.visibility = GONE
-            } else {
-                mFlowerType.text =
-                    flowerTypefacesName[flowerTypefaces.indexOf(CustomConstant.flowerTypeface)]
-            }
+            showFlowerTypeface()
             mFlowerType.setOnClickListener { _: View ->
                 val popupMenu = PopupMenu(context, mLlContainer).apply {
                     menuInflater.inflate(R.menu.flower_typeface_menu, menu)
                     setOnMenuItemClickListener { menuItem ->
-                        val ids = listOf(R.id.flower_type_mars, R.id.flower_type_flowervine, R.id.flower_type_messy, R.id.flower_type_grminate,
-                            R.id.flower_type_fog, R.id.flower_type_prohibitaccess, R.id.flower_type_grass, R.id.flower_type_wind, R.id.flower_type_disabled
-                        )
-                        val position = ids.indexOf(menuItem.itemId)
-                        val select = flowerTypefaces[position]
-                        mFlowerType.text = flowerTypefacesName[position]
-                        CustomConstant.flowerTypeface = select
-                        if (select == FlowerTypefaceMode.Disabled) {
+                        val position = FLOWER_MENU_IDS.indexOf(menuItem.itemId)
+                        if (position < 0) {
+                            FlowerTypefaceState.disable()
                             mLlContainer.visibility = GONE
+                        } else {
+                            mFlowerType.text = flowerTypefacesName[position]
+                            FlowerTypefaceState.select(FLOWER_TYPEFACES[position])
                         }
                         mCandidatesMenuAdapter.notifyChanged()// 刷新菜单栏
                         false
@@ -500,11 +491,12 @@ class CandidatesBar(context: Context?, attrs: AttributeSet?) : RelativeLayout(co
      * 选择花漾字
      */
     fun showFlowerTypeface() {
-        if(CustomConstant.flowerTypeface == FlowerTypefaceMode.Disabled) {
+        val mode = FlowerTypefaceState.currentMode()
+        if (mode == null) {
             mLlContainer.visibility = GONE
         } else {
-            CustomConstant.flowerTypeface = FlowerTypefaceMode.Mars
-            mFlowerType.text = "焱暒妏"
+            val flowerTypefacesName = resources.getStringArray(R.array.FlowerTypeface)
+            mFlowerType.text = flowerTypefacesName[FLOWER_TYPEFACES.indexOf(mode)]
             mLlContainer.visibility = VISIBLE
         }
     }
@@ -542,5 +534,15 @@ class CandidatesBar(context: Context?, attrs: AttributeSet?) : RelativeLayout(co
 
     private companion object {
         private const val CANDIDATES_EMPTY_DELAY = 100L
+        private val FLOWER_TYPEFACES = arrayOf(
+            FlowerTypefaceMode.Mars, FlowerTypefaceMode.FlowerVine, FlowerTypefaceMode.Messy,
+            FlowerTypefaceMode.Germinate, FlowerTypefaceMode.Fog, FlowerTypefaceMode.ProhibitAccess,
+            FlowerTypefaceMode.Grass, FlowerTypefaceMode.Wind
+        )
+        private val FLOWER_MENU_IDS = intArrayOf(
+            R.id.flower_type_mars, R.id.flower_type_flowervine, R.id.flower_type_messy,
+            R.id.flower_type_grminate, R.id.flower_type_fog, R.id.flower_type_prohibitaccess,
+            R.id.flower_type_grass, R.id.flower_type_wind
+        )
     }
 }

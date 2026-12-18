@@ -2,7 +2,7 @@ package com.yuyan.imemodule.keyboard
 
 import com.yuyan.imemodule.application.CustomConstant
 import com.yuyan.imemodule.application.Launcher
-import com.yuyan.imemodule.data.flower.FlowerTypefaceMode
+import com.yuyan.imemodule.data.flower.FlowerTypefaceState
 import com.yuyan.imemodule.data.theme.ThemeManager
 import com.yuyan.imemodule.manager.InputModeSwitcher
 import com.yuyan.imemodule.prefs.AppPrefs
@@ -95,7 +95,7 @@ fun onSettingsMenuClick(inputView: InputView, skbMenuMode: SkbMenuMode) {
             KeyboardManager.instance.switchKeyboard()
         }
         SkbMenuMode.FlowerTypeface -> {
-            CustomConstant.flowerTypeface = if(CustomConstant.flowerTypeface == FlowerTypefaceMode.Disabled) FlowerTypefaceMode.Mars else FlowerTypefaceMode.Disabled
+            if (FlowerTypefaceState.isEnabled())  FlowerTypefaceState.disable()  else FlowerTypefaceState.enable()
             inputView.mSkbCandidatesBarView.showFlowerTypeface()
             KeyboardManager.instance.switchKeyboard()
         }
