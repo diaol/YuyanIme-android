@@ -26,7 +26,7 @@
 
 | GitHub | Gitee |
 |---|---|
-| ![github](images/download/github.png) | ![gitee](images/download/gitee.png) |
+| <img src="images/download/github.png" width="160" alt="github"> | <img src="images/download/gitee.png" width="160" alt="gitee"> |
 
 ## 功能概览
 

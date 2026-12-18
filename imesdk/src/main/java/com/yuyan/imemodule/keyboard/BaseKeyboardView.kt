@@ -114,8 +114,8 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
                 val y = me.getY(actionIndex)
                 motionEventQueue.offer(PendingDown(me.getPointerId(actionIndex), true, x, y))
                 result = onModifiedTouchEvent(me)
-                val keyIndex = getKeyIndices(x.toInt(), y.toInt())
-                if(keyIndex != null) {
+                val keyIndex = getTouchKeyIndices(x.toInt(), y.toInt())
+                if (keyIndex != null) {
                     InputFeedbacks.clickFeedback(this, keyIndex.code)
                 }
                 showPreview(keyIndex)
@@ -127,8 +127,8 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
                 motionEventQueue.offer(PendingDown(me.getPointerId(actionIndex), false, x, y))
                 cancelPendingKeyMessages()
                 edgeCursorMover.cancel()
-                val keyIndex = getKeyIndices(x.toInt(), y.toInt())
-                if(keyIndex != null) {
+                val keyIndex = getTouchKeyIndices(x.toInt(), y.toInt())
+                if (keyIndex != null) {
                     InputFeedbacks.clickFeedback(this, keyIndex.code)
                 }
                 result = true
@@ -145,7 +145,7 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
                     result = onModifiedTouchEvent(MotionEvent.obtain(me.eventTime, me.eventTime, MotionEvent.ACTION_UP, pending.x, pending.y, me.metaState))
                     dismissPreview(commit = true)
                 } else {
-                    val key = getKeyIndices(pending.x.toInt(), pending.y.toInt())
+                    val key = getTouchKeyIndices(pending.x.toInt(), pending.y.toInt())
                     if (key != null) {
                         mService?.responseKeyEvent(key)
                     }
@@ -183,7 +183,7 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
     private fun onModifiedTouchEvent(me: MotionEvent): Boolean {
         when (me.action) {
             MotionEvent.ACTION_DOWN -> {
-                mCurrentKey = getKeyIndices(me.x.toInt(), me.y.toInt())
+                mCurrentKey = getTouchKeyIndices(me.x.toInt(), me.y.toInt())
                 mAbortKey = false
                 mLongPressKey = false
                 downX = me.x
@@ -203,7 +203,7 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
             }
             MotionEvent.ACTION_UP -> {
                 mCurrentKey?.onReleased()
-                mCurrentKey = getKeyIndices(me.x.toInt(), me.y.toInt())
+                mCurrentKey = getTouchKeyIndices(me.x.toInt(), me.y.toInt())
                 cancelPendingKeyMessages()
                 if (!mAbortKey && !mLongPressKey && gestureMode == GestureMode.None && mCurrentKey != null) {
                     mService?.responseKeyEvent(mCurrentKey!!)
@@ -554,6 +554,10 @@ open class BaseKeyboardView(mContext: Context?) : View(mContext) {
 
     fun getKeyIndices(x: Int, y: Int): SoftKey? {
         return mSoftKeyboard?.mapToKey(x, y)
+    }
+
+    private fun getTouchKeyIndices(x: Int, y: Int): SoftKey? {
+        return getKeyIndices(x, y)?.takeIf { it.code != InputModeSwitcher.USER_KEYCODE_LEFT_SYMBOL }
     }
 
     open fun setSoftKeyboard(softSkb: SoftKeyboard) {

@@ -17,17 +17,14 @@ import com.yuyan.imemodule.database.DataBaseKT
 import com.yuyan.imemodule.database.entry.SideSymbol
 import com.yuyan.imemodule.entity.keyboard.SoftKey
 import com.yuyan.imemodule.manager.InputModeSwitcher
-import com.yuyan.imemodule.singleton.EnvironmentSingleton
 import com.yuyan.imemodule.utils.AppUtil
 import com.yuyan.imemodule.utils.KeyboardLoaderUtil.Companion.instance
 import com.yuyan.imemodule.keyboard.HandwritingKeyboard
 import com.yuyan.imemodule.libs.recyclerview.SwipeRecyclerView
 import splitties.dimensions.dp
-import splitties.views.dsl.constraintlayout.endOfParent
 import splitties.views.dsl.constraintlayout.lParams
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.margin
-import splitties.views.dsl.core.matchParent
 
 /**
  * 手写键盘容器
@@ -89,13 +86,15 @@ class HandwritingContainer(context: Context?) : InputBaseContainer(context) {
             mRVRightSymbols.addFooterView(mLlAddSymbol)
         }
 
-        val softKeyboard = mMajorView?.getSoftKeyboard()
-        val softKeySymbolHolder = softKeyboard?.getKeyByCode(InputModeSwitcher.USER_KEYCODE_LEFT_SYMBOL)
-        add(mRVRightSymbols, lParams (width =softKeySymbolHolder!!.width(), height = matchParent).apply{
-            endOfParent(0)
-            setMargins(softKeyboard.keyXMargin, softKeySymbolHolder.mTop + softKeyboard.keyYMargin,
-                    softKeyboard.keyXMargin, EnvironmentSingleton.instance.skbHeight - softKeySymbolHolder.mBottom + softKeyboard.keyYMargin)
+        val softKeyboard = mMajorView?.getSoftKeyboard() ?: return
+        val softKeySymbolHolder = softKeyboard.getKeyByCode(InputModeSwitcher.USER_KEYCODE_LEFT_SYMBOL) ?: return
+        add(mRVRightSymbols, lParams(width = softKeySymbolHolder.width(), height = softKeySymbolHolder.height()).apply {
+            leftToLeft = LayoutParams.PARENT_ID
+            topToTop = LayoutParams.PARENT_ID
+            setMargins(softKeySymbolHolder.mLeft, softKeySymbolHolder.mTop, 0, 0)
         })
+        mRVRightSymbols.setPadding(softKeyboard.keyXMargin, softKeyboard.keyYMargin,
+            softKeyboard.keyXMargin, softKeyboard.keyYMargin)
         val strs = mSideSymbolsPinyin.map { it.symbolKey }.toTypedArray()
         val adapter = PrefixAdapter(context, strs)
         mRVRightSymbols.setAdapter(null)

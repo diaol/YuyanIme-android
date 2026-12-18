@@ -19,7 +19,6 @@ import com.yuyan.imemodule.entity.keyboard.SoftKey
 import com.yuyan.imemodule.manager.InputModeSwitcher
 import com.yuyan.imemodule.prefs.InputFeedbacks
 import com.yuyan.imemodule.service.DictDecoder
-import com.yuyan.imemodule.singleton.EnvironmentSingleton
 import com.yuyan.imemodule.utils.AppUtil
 import com.yuyan.imemodule.utils.KeyboardLoaderUtil.Companion.instance
 import com.yuyan.imemodule.keyboard.TextKeyboard
@@ -89,13 +88,12 @@ open class T9TextContainer(context: Context?, skbValue: Int = 0) : InputBaseCont
     private fun updateKeyboardView() {
         val softKeyboard = mMajorView!!.getSoftKeyboard()
         val softKeySymbolHolder = softKeyboard.getKeyByCode(InputModeSwitcher.USER_KEYCODE_LEFT_SYMBOL) ?: return
-        val prefixLayoutParams = LayoutParams(softKeySymbolHolder.width(), LayoutParams.MATCH_PARENT)
-        prefixLayoutParams.setMargins(
-            softKeyboard.keyXMargin,
-            softKeySymbolHolder.mTop + softKeyboard.keyYMargin,
-            softKeyboard.keyXMargin,
-            EnvironmentSingleton.instance.skbHeight - softKeySymbolHolder.mBottom + softKeyboard.keyYMargin
-        )
+        val prefixLayoutParams = LayoutParams(softKeySymbolHolder.width(), softKeySymbolHolder.height())
+        prefixLayoutParams.leftToLeft = LayoutParams.PARENT_ID
+        prefixLayoutParams.topToTop = LayoutParams.PARENT_ID
+        prefixLayoutParams.setMargins(softKeySymbolHolder.mLeft, softKeySymbolHolder.mTop, 0, 0)
+        mRVLeftPrefix.setPadding(softKeyboard.keyXMargin, softKeyboard.keyYMargin,
+            softKeyboard.keyXMargin, softKeyboard.keyYMargin)
         val prefixLayoutManager = LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false)
         mRVLeftPrefix.setLayoutManager(prefixLayoutManager)
         if (mRVLeftPrefix.parent != null) {

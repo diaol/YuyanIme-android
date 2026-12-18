@@ -1,14 +1,20 @@
 package com.yuyan.imemodule.adapter
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.util.StateSet
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.yuyan.imemodule.R
+import com.yuyan.imemodule.data.theme.ThemeManager
 import com.yuyan.imemodule.data.theme.ThemeManager.activeTheme
 import com.yuyan.imemodule.utils.StringUtils.sbc2dbcCase
 import com.yuyan.imemodule.view.popup.AutoScaleTextView
+import androidx.core.graphics.drawable.toDrawable
 
 /**
  * 拼音选择
@@ -36,6 +42,17 @@ class PrefixAdapter(context: Context?, private val mDatas: Array<String>) :
         init {
             tvSymbolType.scaleMode = AutoScaleTextView.Mode.Proportional
             tvSymbolType.setTextColor(textColor)
+            tvSymbolType.background = StateListDrawable().apply {
+                addState(
+                    intArrayOf(android.R.attr.state_pressed),
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = ThemeManager.prefs.keyRadius.getValue().toFloat()
+                        setColor(activeTheme.keyPressHighlightColor)
+                    }
+                )
+                addState(StateSet.WILD_CARD, Color.TRANSPARENT.toDrawable())
+            }
         }
     }
 }
