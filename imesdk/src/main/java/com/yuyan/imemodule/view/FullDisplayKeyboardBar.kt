@@ -88,9 +88,7 @@ class FullDisplayKeyboardBar(context: Context?, inputView: InputView) : LinearLa
                     KeyboardManager.instance.switchKeyboard()
                 } else {
                     KeyboardManager.instance.switchKeyboard(KeyboardManager.KeyboardType.ClipBoard)
-                    (KeyboardManager.instance.currentContainer as ClipBoardContainer?)?.showClipBoardView(
-                        if (keyMode == FullDisplayKeyMode.Clipboard) SkbMenuMode.ClipBoard else SkbMenuMode.Phrases
-                    )
+                    (KeyboardManager.instance.currentContainer as ClipBoardContainer?)?.showClipBoardView(if (keyMode == FullDisplayKeyMode.Clipboard) SkbMenuMode.ClipBoard else SkbMenuMode.Phrases, resetLock = true)
                     mInputView.updateCandidateBar()
                 }
             }

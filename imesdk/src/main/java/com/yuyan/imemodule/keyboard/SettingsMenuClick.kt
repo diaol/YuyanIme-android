@@ -112,10 +112,10 @@ fun onSettingsMenuClick(inputView: InputView, skbMenuMode: SkbMenuMode) {
             val currentContainer = KeyboardManager.instance.currentContainer as? ClipBoardContainer
             if(currentContainer != null){
                 if(currentContainer.getMenuMode() == skbMenuMode) KeyboardManager.instance.switchKeyboard()
-                else currentContainer.showClipBoardView(skbMenuMode)
+                else currentContainer.showClipBoardView(skbMenuMode, resetLock = true)
             } else {
                 KeyboardManager.instance.switchKeyboard(KeyboardManager.KeyboardType.ClipBoard)
-                (KeyboardManager.instance.currentContainer as? ClipBoardContainer)?.showClipBoardView(skbMenuMode)
+                (KeyboardManager.instance.currentContainer as? ClipBoardContainer)?.showClipBoardView(skbMenuMode, resetLock = true)
             }
             inputView.updateCandidateBar()
         }
@@ -140,7 +140,10 @@ fun onSettingsMenuClick(inputView: InputView, skbMenuMode: SkbMenuMode) {
             (KeyboardManager.instance.currentContainer as? CandidatesContainer)?.showCandidatesView()
         }
         SkbMenuMode.LockClipBoard -> {
-            CustomConstant.lockClipBoardEnable = !CustomConstant.lockClipBoardEnable
+            (KeyboardManager.instance.currentContainer as? ClipBoardContainer)?.apply {
+                toggleLock()
+                inputView.updateCandidateBar()
+            }
         }
         SkbMenuMode.TextEdit -> {
             InputModeSwitcher.switchModeForUserKey(

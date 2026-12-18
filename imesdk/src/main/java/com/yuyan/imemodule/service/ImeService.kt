@@ -61,7 +61,7 @@ class ImeService : InputMethodService() {
 
     private val onClipCopiedListener: (String) -> Unit = { value ->
         if (KeyboardManager.instance.currentContainer is ClipBoardContainer && (KeyboardManager.instance.currentContainer as ClipBoardContainer).getMenuMode() == SkbMenuMode.ClipBoard) {
-            (KeyboardManager.instance.currentContainer as ClipBoardContainer).showClipBoardView(SkbMenuMode.ClipBoard)
+            (KeyboardManager.instance.currentContainer as ClipBoardContainer).showClipBoardView(SkbMenuMode.ClipBoard, resetLock = false)
         } else {
             if (::mInputView.isInitialized) mInputView.showSymbols(arrayOf(value))
         }

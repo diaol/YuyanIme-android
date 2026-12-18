@@ -12,7 +12,6 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.yuyan.imemodule.R
 import com.yuyan.imemodule.adapter.ClipBoardAdapter
-import com.yuyan.imemodule.application.CustomConstant
 import com.yuyan.imemodule.data.theme.ThemeManager.activeTheme
 import com.yuyan.imemodule.database.DataBaseKT
 import com.yuyan.imemodule.database.entry.Clipboard
@@ -43,6 +42,7 @@ class ClipBoardContainer(context: Context) : BaseContainer(context) {
     private val mRVSymbolsView: SwipeRecyclerView = SwipeRecyclerView(context)
     private var mTVLable: TextView? = null
     private var itemMode:SkbMenuMode? = null
+    private var locked = false
 
     init {
         mPaint.textSize = dp(22f)
@@ -65,8 +65,8 @@ class ClipBoardContainer(context: Context) : BaseContainer(context) {
     /**
      * 显示候选词界面 , 点击候选词时执行
      */
-    fun showClipBoardView(item: SkbMenuMode) {
-        CustomConstant.lockClipBoardEnable = false
+    fun showClipBoardView(item: SkbMenuMode, resetLock: Boolean) {
+        if (resetLock) locked = false
         itemMode = item
         mRVSymbolsView.setHasFixedSize(true)
         val copyContents : MutableList<Clipboard> =
@@ -99,7 +99,7 @@ class ClipBoardContainer(context: Context) : BaseContainer(context) {
         mRVSymbolsView.setAdapter(null)
         mRVSymbolsView.setOnItemClickListener{ _: View?, position: Int ->
             inputView.responseLongKeyEvent(Pair(PopupMenuMode.Text, copyContents[position].content))
-            if(!CustomConstant.lockClipBoardEnable)KeyboardManager.instance.switchKeyboard()
+            if (!locked) KeyboardManager.instance.switchKeyboard()
         }
         mRVSymbolsView.setSwipeMenuCreator{ _: SwipeMenu, rightMenu: SwipeMenu, position: Int ->
             val topItem = SwipeMenuItem(mContext).apply {
@@ -122,7 +122,7 @@ class ClipBoardContainer(context: Context) : BaseContainer(context) {
                     val data: Clipboard = copyContents[position]
                     data.isKeep = 1 - data.isKeep
                     DataBaseKT.instance.clipboardDao().update(data)
-                    showClipBoardView(SkbMenuMode.ClipBoard)
+                    showClipBoardView(SkbMenuMode.ClipBoard, resetLock = false)
                 } else if(menuBridge.position == 1){
                     val data: Clipboard = copyContents.removeAt(position)
                     DataBaseKT.instance.clipboardDao().deleteByContent(data.content)
@@ -134,7 +134,7 @@ class ClipBoardContainer(context: Context) : BaseContainer(context) {
                     inputView.onSettingsMenuClick(SkbMenuMode.AddPhrases, PhraseStore.list().firstOrNull { it.content == content })
                 } else if(menuBridge.position == 1){
                     PhraseStore.remove(content)
-                    showClipBoardView(SkbMenuMode.Phrases)
+                    showClipBoardView(SkbMenuMode.Phrases, resetLock = false)
                 }
             }
         }
@@ -167,5 +167,10 @@ class ClipBoardContainer(context: Context) : BaseContainer(context) {
     }
     fun getMenuMode():SkbMenuMode? {
        return itemMode
+    }
+
+    fun isLocked(): Boolean = locked
+    fun toggleLock() {
+        locked = !locked
     }
 }

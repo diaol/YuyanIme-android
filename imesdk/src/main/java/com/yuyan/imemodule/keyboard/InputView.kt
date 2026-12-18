@@ -584,7 +584,7 @@ class InputView(context: Context, private val service: ImeService) : IKeyboardVi
 
         override fun onClickClearClipBoard() {
             DataBaseKT.instance.clipboardDao().deleteAllExceptKeep()
-            (KeyboardManager.instance.currentContainer as? ClipBoardContainer)?.showClipBoardView(SkbMenuMode.ClipBoard)
+            (KeyboardManager.instance.currentContainer as? ClipBoardContainer)?.showClipBoardView(SkbMenuMode.ClipBoard, resetLock = false)
         }
 
         override fun isCandidatesRefreshPending(): Boolean = pendingAssociationText != null

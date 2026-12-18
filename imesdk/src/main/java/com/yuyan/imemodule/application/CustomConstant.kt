@@ -17,7 +17,4 @@ object CustomConstant {
     const val YUYAN_IME_REPO = "https://github.com/gurecn/YuyanIme-android"
     const val LICENSE_URL = "https://opensource.org/license/bsd-3-clause"
     const val FEEDBACK_TXC_REPO = "https://github.com/gurecn/YuyanIme-android/issues"
-
-    // 剪切板/常用语界面锁定
-    var lockClipBoardEnable = false
 }
