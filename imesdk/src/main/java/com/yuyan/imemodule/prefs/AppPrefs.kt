@@ -71,6 +71,10 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             R.string.setting_jian_fan, "chinese_jian_fan_enable", false
         )
 
+        val fuzzyPinyin = switch(
+            R.string.fuzzy_pinyin, "fuzzy_pinyin_enable", false, R.string.fuzzy_pinyin_summary
+        )
+
         val doublePYSchemaMode =
             list(
                 R.string.double_pinyin_schema_mode,

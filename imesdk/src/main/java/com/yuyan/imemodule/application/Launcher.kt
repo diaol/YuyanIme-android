@@ -9,6 +9,7 @@ import com.yuyan.imemodule.data.emojicon.YuyanEmojiCompat
 import com.yuyan.imemodule.data.theme.ThemeManager
 import com.yuyan.imemodule.data.theme.ThemeManager.prefs
 import com.yuyan.imemodule.database.DataBaseKT
+import com.yuyan.imemodule.manager.FuzzyPinyinManager
 import com.yuyan.imemodule.prefs.AppPrefs
 import com.yuyan.imemodule.service.ClipboardHelper
 import com.yuyan.imemodule.service.InputDispatcher
@@ -44,6 +45,9 @@ class Launcher {
                 //rime词库
                 copyFileOrDir(context, "rime", "", CustomConstant.RIME_DICT_PATH, true)
                 AppPrefs.getInstance().internal.dataDictVersion.setValue(CustomConstant.CURRENT_RIME_DICT_DATA_VERSIOM)
+                FuzzyPinyinManager.apply(context, refreshBackup = true)
+            } else {
+                FuzzyPinyinManager.apply(context)
             }
             val hwModelVersion = AppPrefs.getInstance().internal.hwModelVersion.getValue()
             if (hwModelVersion < CustomConstant.CURRENT_HANDWRITING_MODEL_VERSION) {
